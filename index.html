@@ -1,0 +1,1041 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="POSKIRAN Tamir Tab." />
+  <title>POSKIRAN KONFEKSİYON — TAMİR TAKİP TABLOSU</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet">
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- PNG, PDF ve Excel (XLSX) Dışa Aktarım Kütüphaneleri -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #e2e8f0;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .font-mono-num {
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    /* Sayısal input oklarını gizle */
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+    .grid-input:focus {
+      outline: 2px solid #2563eb;
+      outline-offset: -2px;
+      background-color: #eff6ff;
+    }
+    /* Düzenlenebilir Sütun Başlığı ve Saat Hücreleri */
+    .header-edit-input {
+      resize: none;
+      overflow: hidden;
+      line-height: 1.15;
+    }
+    .header-edit-input:focus {
+      outline: 2px solid #2563eb;
+      outline-offset: -2px;
+      background-color: #e2e8f0;
+    }
+    .header-edit-input-green:focus {
+      outline: 2px solid #15803d;
+      outline-offset: -2px;
+      background-color: #dcfce7;
+    }
+    /* Yatay kaydırma çubuğu */
+    .custom-scroll::-webkit-scrollbar {
+      height: 10px;
+      width: 10px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #94a3b8;
+      border-radius: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb:hover {
+      background: #64748b;
+    }
+    @media (min-width: 768px) {
+      .sticky-time-col {
+        position: sticky;
+        left: 0;
+        z-index: 15;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- KOMPAKT ÜST ARAÇ ÇUBUĞU (BAŞLIK / BANNER KALDIRILDI, DOĞRUDAN İŞLEVSEL ARAÇLAR) -->
+  <div class="bg-slate-900 text-white shadow-md border-b border-slate-800 sticky top-0 z-30">
+    <div class="max-w-[1800px] mx-auto px-2.5 sm:px-5 py-2 flex flex-wrap items-center justify-between gap-2">
+      
+      <!-- Sol: Senkronizasyon Durumu & Oda Kodu -->
+      <div class="flex flex-wrap items-center gap-2">
+        <span id="syncStatusBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-amber-300 text-xs font-bold">
+          <span id="syncDot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+          <span id="syncStatusText">Bağlanıyor...</span>
+        </span>
+
+        <div class="flex items-center bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-xs">
+          <span class="text-slate-400 mr-1 hidden sm:inline">Kod:</span>
+          <input id="roomCodeInput" type="text" value="POSKIRAN-ANA" maxlength="20"
+            class="bg-transparent font-mono-num font-bold text-emerald-400 w-28 sm:w-32 focus:outline-none uppercase"
+            title="ANLIK TAKİP uygulamasıyla aynı senkron kodunu girin" />
+          <button onclick="applyRoomCode()" class="ml-1 px-2 py-0.5 bg-slate-700 hover:bg-slate-600 text-white rounded text-[11px] font-bold transition cursor-pointer">
+            Bağla
+          </button>
+        </div>
+      </div>
+
+      <!-- Sağ: PNG, PDF, EXCEL İndirme, Tablo Sıfırlama ve PWA Ekleme -->
+      <div class="flex flex-wrap items-center gap-1.5">
+        <button onclick="exportRepairPNG()" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white text-xs font-bold transition cursor-pointer" title="PNG Görsel İndir">
+          <i data-lucide="image" class="w-3.5 h-3.5 text-sky-400"></i>
+          <span>PNG</span>
+        </button>
+
+        <button onclick="exportRepairPDF()" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-bold transition cursor-pointer" title="PDF Rapor İndir">
+          <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
+          <span>PDF</span>
+        </button>
+
+        <button onclick="exportRepairExcel()" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition cursor-pointer" title="Excel (.xlsx) İndir">
+          <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>
+          <span>EXCEL</span>
+        </button>
+
+        <button onclick="openResetConfirmModal()" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-300 text-xs font-bold transition cursor-pointer" title="Tüm Satırları Temizle / Yeni Gün">
+          <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">Sıfırla</span>
+        </button>
+
+        <button onclick="triggerPWAInstall()" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition cursor-pointer" title="Uygulamayı Cihaza Ekle">
+          <i data-lucide="smartphone" class="w-3.5 h-3.5"></i>
+          <span class="hidden md:inline">Cihaza Ekle</span>
+        </button>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ANA İÇERİK ALANI (DOĞRUDAN TABLO İLE BAŞLAR) -->
+  <main class="flex-1 max-w-[1800px] w-full mx-auto px-2 sm:px-5 py-3 space-y-2.5">
+
+    <!-- DIŞA AKTARILACAK ANA TAMİR TABLOSU ALANI (PNG / PDF ÇIKTISI BURAYI ALIR) -->
+    <div id="exportCaptureArea" class="bg-white rounded-xl shadow-md border-2 border-slate-500 overflow-hidden">
+
+      <!-- EXCEL TAMİR TAB. BİREBİR TABLO YAPISI (DÜZENLENEBİLİR BÖLÜM BAŞLIKLARI) -->
+      <div class="custom-scroll overflow-x-auto">
+        <table class="w-full border-collapse text-center text-xs sm:text-sm" id="repairEntryTable">
+          <thead>
+            <tr id="repairTableHeaderRow" class="font-black text-[11px] sm:text-xs tracking-tight border-b-2 border-slate-900">
+              <!-- Sütun başlıkları ve bölüm silme aksiyonları JS ile oluşturulur -->
+            </tr>
+          </thead>
+
+          <tbody id="repairTableBody" class="divide-y divide-slate-300 font-mono-num font-bold bg-white">
+            <!-- 9 Saat Dilimi Satırları JS ile Render Edilir -->
+          </tbody>
+
+          <!-- EN ALTTA TOPLAM SATIRI -->
+          <tfoot id="repairTableFoot" class="border-t-2 border-slate-900 font-mono-num">
+            <tr class="text-xs sm:text-sm font-black">
+              <td class="sticky-time-col px-2.5 py-3 bg-slate-700 text-white border-r border-slate-500">TOPLAM</td>
+              <td id="footCol0" class="px-1.5 py-3 bg-[#FF0000] text-white border-r border-white/30">0</td>
+              <td id="footCol1" class="px-1.5 py-3 bg-[#FF0000] text-white border-r border-white/30">0</td>
+              <td id="footCol2" class="px-1.5 py-3 bg-[#FF0000] text-white border-r border-white/30">0</td>
+              <td id="footCol3" class="px-1.5 py-3 bg-[#FF0000] text-white border-r border-white/30">0</td>
+              <td id="footCol4" class="px-1.5 py-3 bg-[#FF0000] text-white border-r border-white/30">0</td>
+              <td id="footCol5" class="px-1.5 py-3 bg-[#FF0000] text-white border-r border-white/30">0</td>
+              <td id="footCol6" class="px-1.5 py-3 bg-[#FF0000] text-white border-r border-white/30">0</td>
+              <td id="footCol7" class="px-1.5 py-3 bg-[#FF0000] text-white border-r border-white/30">0</td>
+              <td id="footCol8" class="px-1.5 py-3 bg-[#FF0000] text-white border-r border-white/30">0</td>
+              <td id="footCol9" class="px-1.5 py-3 bg-[#FF0000] text-white border-r border-white/30">0</td>
+              <td id="footGrandRepair" class="px-2 py-3 bg-[#FF0000] text-white border-r border-white/30 text-sm sm:text-base">0</td>
+              <td id="footGrandGood" class="px-2 py-3 bg-emerald-600 text-white border-r border-emerald-700 text-sm sm:text-base">0</td>
+              <td id="footGrandPct" class="px-2 py-3 bg-[#FFC7CE] text-[#9C0006] text-sm sm:text-base">%0.0</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+
+      <!-- ALT BİLGİ ALANI: DÜZENLENEBİLİR MODEL / RENK VE TARİH KUTULARI -->
+      <div class="border-t-2 border-slate-800 bg-slate-100 p-2.5 sm:p-3 grid grid-cols-1 md:grid-cols-2 gap-2.5">
+        <!-- MODEL / RENK -->
+        <div class="flex items-stretch border-2 border-slate-500 bg-white rounded-lg overflow-hidden">
+          <label for="modelColorInput" class="px-3.5 py-2 bg-slate-200 font-black text-xs sm:text-sm text-slate-950 border-r-2 border-slate-500 flex items-center shrink-0">
+            MODEL / RENK
+          </label>
+          <input id="modelColorInput" type="text" value="SUMMER SOY BROWN"
+            oninput="updateMetaField('modelColor', this.value)"
+            class="w-full px-3.5 py-1.5 font-black text-sm sm:text-base text-[#00B0F0] uppercase tracking-wide focus:outline-none focus:bg-sky-50"
+            placeholder="Model ve Renk Giriniz..." />
+        </div>
+
+        <!-- TARİH SEÇİCİ -->
+        <div class="flex items-stretch border-2 border-slate-500 bg-white rounded-lg overflow-hidden">
+          <label for="repairDateInput" class="px-3.5 py-2 bg-slate-200 font-black text-xs sm:text-sm text-slate-950 border-r-2 border-slate-500 flex items-center shrink-0">
+            TARİH
+          </label>
+          <input id="repairDateInput" type="date"
+            onchange="updateMetaField('dateStr', this.value)"
+            class="w-full px-3.5 py-1.5 font-black font-mono-num text-sm sm:text-base text-[#FF0000] focus:outline-none focus:bg-red-50" />
+        </div>
+      </div>
+
+    </div>
+
+    <!-- KULLANIM İPUCU -->
+    <div class="text-[11px] text-slate-600 flex flex-wrap items-center justify-between gap-2 px-1">
+      <span>💡 <strong>İpucu:</strong> Gri bölüm başlıklarına veya saat aralıklarına tıklayarak isimlerini doğrudan değiştirebilir, çarpı (×) simgesiyle ilgili bölümü temizleyebilirsiniz.</span>
+      <span id="localSaveIndicator" class="text-slate-500 font-medium">Yerel önbellek aktif</span>
+    </div>
+
+  </main>
+
+  <!-- TOAST BİLDİRİM ALANI -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- MODAL 1: TABLOYU SIFIRLA (YENİ GÜN) ONAYI -->
+  <div id="resetModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+      <div class="flex items-center gap-3 text-amber-600 mb-3">
+        <div class="w-10 h-10 rounded-xl bg-amber-100 flex items-center justify-center">
+          <i data-lucide="rotate-ccw" class="w-5 h-5"></i>
+        </div>
+        <h3 class="text-lg font-extrabold text-slate-900">Tabloyu Sıfırla (Yeni Gün)</h3>
+      </div>
+      <p class="text-sm text-slate-600 leading-relaxed mb-5">
+        Tüm saat dilimlerindeki tamir adetleri ve sağlam toplam değerleri sıfırlanacak, tarih bugüne güncellenecektir. Devam etmek istiyor musunuz?
+      </p>
+      <div class="flex gap-2.5">
+        <button onclick="closeModal('resetModal')" class="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm transition cursor-pointer">
+          Vazgeç
+        </button>
+        <button onclick="confirmResetTable()" class="flex-1 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-sm transition cursor-pointer">
+          Evet, Sıfırla
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: PWA MANUEL KURULUM REHBERİ -->
+  <div id="pwaHelpModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+      <div class="flex items-center gap-3 text-blue-600 mb-3">
+        <div class="w-10 h-10 rounded-xl bg-blue-100 flex items-center justify-center">
+          <i data-lucide="smartphone" class="w-5 h-5"></i>
+        </div>
+        <h3 class="text-lg font-extrabold text-slate-900">TAMİR TAB. Uygulamasını Ekle</h3>
+      </div>
+      <div class="text-sm text-slate-600 space-y-2.5 mb-5">
+        <p><strong>Android (Chrome):</strong> Sağ üst köşedeki <strong>⋮</strong> menüsüne dokunun ve <strong>"Ana ekrana ekle"</strong> veya <strong>"Uygulamayı yükle"</strong> seçeneğini seçin.</p>
+        <p><strong>Masaüstü (Windows Chrome / Edge):</strong> Adres çubuğunun sağındaki <strong>Uygulamayı Yükle</strong> simgesine tıklayarak masaüstüne ekleyebilirsiniz.</p>
+      </div>
+      <button onclick="closeModal('pwaHelpModal')" class="w-full py-2.5 rounded-xl bg-slate-900 text-white font-bold text-sm cursor-pointer">
+        Anladım
+      </button>
+    </div>
+  </div>
+
+  <!-- FIREBASE & UYGULAMA MANTIĞI -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // --- 1. SABİTLER VE VARSAYILAN BAŞLIKLAR (EXCEL TAMİR TAB. BİREBİR) ---
+    const DEFAULT_TIME_SLOTS = [
+      "07:30 - 08:30",
+      "08:30 - 09:30",
+      "09:30 - 10:45",
+      "10:45 - 12:00",
+      "13:00 - 14:00",
+      "14:00 - 15:00",
+      "15:00 - 16:00",
+      "16:15 - 17:00",
+      "17:00 - 18:00"
+    ];
+
+    const DEFAULT_DEFECT_HEADERS = [
+      "OVERLOK MON.",
+      "PATLET TAMİRİ",
+      "OVERLOK HZR",
+      "CEP. TAMİRİ",
+      "KEMER ATLAMA",
+      "KEMER TAKMA",
+      "PONTERİZ TAMİRİ",
+      "PAÇA. TAMİRİ",
+      "ENSE ETİKETİ",
+      "YIKAMA TALİMATI"
+    ];
+
+    const LOCAL_STORAGE_KEY = 'poskiran_tamir_tab_v2';
+
+    function getTodayISO() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function createDefaultRepairState() {
+      return {
+        roomCode: 'POSKIRAN-ANA',
+        timeHeader: 'SAAT',
+        goodHeader: 'SAĞLAM TOPLAM',
+        headers: [...DEFAULT_DEFECT_HEADERS],
+        modelColor: 'SUMMER SOY BROWN',
+        dateStr: getTodayISO(),
+        updatedAt: Date.now(),
+        rows: DEFAULT_TIME_SLOTS.map((slotLabel) => ({
+          timeLabel: slotLabel,
+          defects: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          goodTotal: 0
+        }))
+      };
+    }
+
+    // --- 2. DURUM YÖNETİMİ ---
+    let repairState = loadFromLocalStorage() || createDefaultRepairState();
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+    let unsubscribeSnapshot = null;
+    let saveTimer = null;
+    let isRemoteSyncing = false;
+    let deferredPrompt = null;
+
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'poskiran-konfeksiyon-prod';
+
+    function loadFromLocalStorage() {
+      try {
+        const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        return normalizeRepairData(parsed);
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function saveToLocalStorage() {
+      try {
+        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(repairState));
+        const el = document.getElementById('localSaveIndicator');
+        if (el) {
+          el.textContent = `Son yerel kayıt: ${new Date().toLocaleTimeString('tr-TR')}`;
+        }
+      } catch (e) {}
+    }
+
+    function normalizeRepairData(raw) {
+      const def = createDefaultRepairState();
+      if (!raw || typeof raw !== 'object') return def;
+
+      const rawHeaders = Array.isArray(raw.headers) ? raw.headers : def.headers;
+      const headers = Array.from({ length: 10 }, (_, i) => {
+        const val = rawHeaders[i];
+        return typeof val === 'string' ? val : DEFAULT_DEFECT_HEADERS[i];
+      });
+
+      const rawRows = Array.isArray(raw.rows) ? raw.rows : def.rows;
+      const rows = Array.from({ length: 9 }, (_, idx) => {
+        const r = rawRows[idx] || {};
+        return {
+          timeLabel: typeof r.timeLabel === 'string' ? r.timeLabel : DEFAULT_TIME_SLOTS[idx],
+          defects: Array.from({ length: 10 }, (_, c) => Math.max(0, Number(r.defects?.[c]) || 0)),
+          goodTotal: Math.max(0, Number(r.goodTotal) || 0)
+        };
+      });
+
+      return {
+        roomCode: String(raw.roomCode || 'POSKIRAN-ANA').toUpperCase(),
+        timeHeader: typeof raw.timeHeader === 'string' ? raw.timeHeader : 'SAAT',
+        goodHeader: typeof raw.goodHeader === 'string' ? raw.goodHeader : 'SAĞLAM TOPLAM',
+        headers,
+        modelColor: String(raw.modelColor ?? 'SUMMER SOY BROWN'),
+        dateStr: String(raw.dateStr || getTodayISO()),
+        updatedAt: Number(raw.updatedAt) || Date.now(),
+        rows
+      };
+    }
+
+    // --- 3. FIREBASE BULUT SENKRONİZASYONU (ANLIK TAKİP İLE ORTAK DÖKÜMAN) ---
+    async function initCloudSync() {
+      try {
+        if (typeof __firebase_config === 'undefined' || !__firebase_config) {
+          updateSyncBadge('offline', 'Yerel Mod (Çevrimdışı)');
+          return;
+        }
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        auth = getAuth(app);
+        db = getFirestore(app);
+
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+
+        currentUser = auth.currentUser;
+        if (!currentUser) {
+          updateSyncBadge('offline', 'Oturum Açılamadı');
+          return;
+        }
+
+        subscribeToSyncRoom(repairState.roomCode);
+      } catch (err) {
+        console.error('Firebase bağlantı hatası:', err);
+        updateSyncBadge('offline', 'Çevrimdışı Çalışıyor');
+      }
+    }
+
+    function getSharedDocRef(roomCode) {
+      const cleanCode = (roomCode || 'POSKIRAN-ANA').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '') || 'POSKIRAN-ANA';
+      return doc(db, 'artifacts', appId, 'public', 'data', 'poskiran_production', cleanCode);
+    }
+
+    function subscribeToSyncRoom(roomCode) {
+      if (!db || !currentUser) return;
+      if (unsubscribeSnapshot) unsubscribeSnapshot();
+
+      updateSyncBadge('syncing', 'Senkronize Ediliyor...');
+      const docRef = getSharedDocRef(roomCode);
+
+      unsubscribeSnapshot = onSnapshot(docRef, (snap) => {
+        if (snap.exists()) {
+          const data = snap.data();
+          if (data && data.repair) {
+            // Kullanıcı aktif bir başlık veya hücre yazarken odağını bozmamak için kontrol
+            const activeTag = document.activeElement?.tagName;
+            const isEditing = activeTag === 'INPUT' || activeTag === 'TEXTAREA';
+
+            isRemoteSyncing = true;
+            repairState = normalizeRepairData({
+              ...data.repair,
+              roomCode: repairState.roomCode
+            });
+            saveToLocalStorage();
+            if (!isEditing) {
+              renderTable();
+            }
+            isRemoteSyncing = false;
+          } else {
+            pushRepairToCloud();
+          }
+          updateSyncBadge('online', navigator.onLine ? 'Canlı Senkron (Aktif)' : 'Çevrimdışı Önbellek');
+        } else {
+          pushRepairToCloud();
+        }
+      }, (error) => {
+        console.error('Snapshot dinleme hatası:', error);
+        updateSyncBadge('offline', 'Bağlantı Kesildi');
+      });
+    }
+
+    async function pushRepairToCloud() {
+      saveToLocalStorage();
+      if (!db || !currentUser || isRemoteSyncing) return;
+
+      updateSyncBadge('syncing', 'Kaydediliyor...');
+      try {
+        const docRef = getSharedDocRef(repairState.roomCode);
+        repairState.updatedAt = Date.now();
+        await setDoc(docRef, {
+          roomCode: repairState.roomCode,
+          updatedAt: repairState.updatedAt,
+          repair: {
+            timeHeader: repairState.timeHeader,
+            goodHeader: repairState.goodHeader,
+            headers: repairState.headers,
+            modelColor: repairState.modelColor,
+            dateStr: repairState.dateStr,
+            date: repairState.dateStr,
+            rows: repairState.rows
+          }
+        }, { merge: true });
+        updateSyncBadge('online', 'Canlı Senkron (Güncel)');
+      } catch (err) {
+        console.error('Bulut kayıt hatası:', err);
+        updateSyncBadge('offline', 'Kayıt Beklemede');
+      }
+    }
+
+    function scheduleSave() {
+      saveToLocalStorage();
+      clearTimeout(saveTimer);
+      updateSyncBadge('syncing', 'İşleniyor...');
+      saveTimer = setTimeout(() => {
+        pushRepairToCloud();
+      }, 300);
+    }
+
+    function updateSyncBadge(status, text) {
+      const dot = document.getElementById('syncDot');
+      const label = document.getElementById('syncStatusText');
+      const badge = document.getElementById('syncStatusBadge');
+      if (!dot || !label || !badge) return;
+
+      label.textContent = text;
+      dot.className = 'w-2 h-2 rounded-full';
+      badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-xs font-bold';
+
+      if (status === 'online') {
+        dot.classList.add('bg-emerald-400');
+        badge.classList.add('text-emerald-300');
+      } else if (status === 'syncing') {
+        dot.classList.add('bg-amber-400', 'animate-ping');
+        badge.classList.add('text-amber-300');
+      } else {
+        dot.classList.add('bg-red-400');
+        badge.classList.add('text-red-300');
+      }
+    }
+
+    window.addEventListener('online', () => {
+      updateSyncBadge('syncing', 'Ağ Bağlandı, Eşitleniyor...');
+      pushRepairToCloud();
+    });
+    window.addEventListener('offline', () => {
+      updateSyncBadge('offline', 'İnternet Yok (Yerel Kayıt)');
+    });
+
+    // --- 4. FORMÜL HESAPLAMALARI (EXCEL TAMİR TAB. BİREBİR) ---
+    function calculateRowStats(row) {
+      const rowRepairTotal = row.defects.reduce((sum, v) => sum + (Number(v) || 0), 0);
+      const goodTotal = Number(row.goodTotal) || 0;
+      const pct = goodTotal > 0 ? (rowRepairTotal / goodTotal) * 100 : 0;
+      return {
+        rowRepairTotal,
+        goodTotal,
+        pctText: `%${pct.toFixed(1)}`
+      };
+    }
+
+    function calculateAllTotals() {
+      const colSums = Array(10).fill(0);
+      let grandRepair = 0;
+      let grandGood = 0;
+
+      repairState.rows.forEach(row => {
+        const stats = calculateRowStats(row);
+        row.defects.forEach((v, cIdx) => {
+          colSums[cIdx] += Number(v) || 0;
+        });
+        grandRepair += stats.rowRepairTotal;
+        grandGood += stats.goodTotal;
+      });
+
+      const grandPct = grandGood > 0 ? (grandRepair / grandGood) * 100 : 0;
+      return {
+        colSums,
+        grandRepair,
+        grandGood,
+        grandPctText: `%${grandPct.toFixed(1)}`
+      };
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // --- 5. TABLO BAŞLIKLARI VE SATIRLARI RENDER ETME ---
+    function renderTableHeaders() {
+      const headerRow = document.getElementById('repairTableHeaderRow');
+      if (!headerRow) return;
+
+      const defectHeadersHtml = repairState.headers.map((title, idx) => `
+        <th class="p-0 bg-slate-200 border-r border-slate-400 min-w-[92px] align-top relative group">
+          <div class="flex flex-col h-14 justify-between">
+            <div class="flex justify-end px-1 pt-0.5" data-html2canvas-ignore="true">
+              <button type="button"
+                onclick="deleteDepartmentColumn(${idx})"
+                title="${escapeHtml(title || `Bölüm ${idx + 1}`)} bölümünü sil / temizle"
+                class="w-4 h-4 rounded bg-red-600/10 hover:bg-red-600 text-red-700 hover:text-white flex items-center justify-center transition cursor-pointer">
+                <i data-lucide="x" class="w-3 h-3"></i>
+              </button>
+            </div>
+            <textarea rows="2"
+              aria-label="Bölüm Başlığı ${idx + 1}"
+              oninput="handleHeaderEdit(${idx}, this.value)"
+              onblur="this.value = this.value.toUpperCase()"
+              class="header-edit-input w-full flex-1 px-1 pb-1 bg-transparent text-center font-black text-[11px] sm:text-xs text-[#FF0000] uppercase tracking-tight block cursor-text"
+              placeholder="BÖLÜM ${idx + 1}">${escapeHtml(title)}</textarea>
+          </div>
+        </th>
+      `).join('');
+
+      headerRow.innerHTML = `
+        <!-- DÜZENLENEBİLİR SAAT BAŞLIĞI (GRİ TONLU TEMA) -->
+        <th class="sticky-time-col p-0 bg-slate-300 border-r border-slate-400 min-w-[112px] align-middle">
+          <input type="text"
+            aria-label="Saat Sütun Başlığı"
+            value="${escapeHtml(repairState.timeHeader)}"
+            oninput="handleSpecialHeaderEdit('timeHeader', this.value)"
+            onblur="this.value = this.value.toUpperCase()"
+            class="header-edit-input w-full h-14 px-2 bg-transparent text-center font-black text-[11px] sm:text-xs text-slate-900 uppercase cursor-text" />
+        </th>
+
+        <!-- 10 ADET DÜZENLENEBİLİR BÖLÜM / ARIZA BAŞLIĞI + BÖLÜM SİLME -->
+        ${defectHeadersHtml}
+
+        <!-- SAATLİK TAMİR TOPLAM (SABİT FORMÜL SÜTUNU) -->
+        <th class="px-2 py-2 bg-[#FF0000] text-white border-r border-slate-400 min-w-[105px] font-black text-[11px] sm:text-xs leading-tight">
+          SAATLİK TAMİR<br/>TOPLAM
+        </th>
+
+        <!-- DÜZENLENEBİLİR SAĞLAM TOPLAM BAŞLIĞI (YEŞİL TONLU TEMA) -->
+        <th class="p-0 bg-emerald-600 border-r border-emerald-700 min-w-[102px] align-middle">
+          <textarea rows="2"
+            aria-label="Sağlam Toplam Başlığı"
+            oninput="handleSpecialHeaderEdit('goodHeader', this.value)"
+            onblur="this.value = this.value.toUpperCase()"
+            class="header-edit-input header-edit-input-green w-full h-14 px-1.5 py-1.5 bg-transparent text-center font-black text-[11px] sm:text-xs text-white uppercase block cursor-text">${escapeHtml(repairState.goodHeader)}</textarea>
+        </th>
+
+        <!-- TAMİR % (SABİT FORMÜL SÜTUNU) -->
+        <th class="px-2 py-2 bg-[#FF0000] text-white min-w-[88px] font-black text-[11px] sm:text-xs">
+          TAMİR %
+        </th>
+      `;
+    }
+
+    function renderTable() {
+      renderTableHeaders();
+
+      const tbody = document.getElementById('repairTableBody');
+      tbody.innerHTML = repairState.rows.map((row, rIdx) => {
+        const stats = calculateRowStats(row);
+
+        const defectInputsHtml = row.defects.map((val, cIdx) => `
+          <td class="p-0 border-r border-slate-300 bg-white">
+            <input type="number" inputmode="numeric" min="0"
+              data-row="${rIdx}" data-col="${cIdx}"
+              value="${val === 0 ? '' : val}" placeholder="0"
+              oninput="handleDefectInput(${rIdx}, ${cIdx}, this.value)"
+              onkeydown="handleCellKeydown(event, ${rIdx}, ${cIdx})"
+              class="grid-input w-full h-11 text-center font-mono-num font-bold text-slate-900 bg-transparent placeholder:text-slate-300" />
+          </td>
+        `).join('');
+
+        return `
+          <tr id="repair-row-${rIdx}" class="hover:bg-slate-50 transition-colors">
+            <!-- DÜZENLENEBİLİR SAAT DİLİMİ HÜCRESİ (GRİ TONLU TEMA) -->
+            <td class="sticky-time-col p-0 bg-slate-200 border-r border-slate-400">
+              <input type="text"
+                aria-label="Saat Dilimi ${rIdx + 1}"
+                value="${escapeHtml(row.timeLabel)}"
+                oninput="handleTimeLabelEdit(${rIdx}, this.value)"
+                class="header-edit-input w-full h-11 px-2 bg-transparent text-center font-mono-num font-black text-xs sm:text-sm text-slate-900" />
+            </td>
+
+            <!-- 10 Adet Tamir Türü Hücresi -->
+            ${defectInputsHtml}
+
+            <!-- SAATLİK TAMİR TOPLAM (Otomatik =SUM(D:M), kırmızı #FF0000 kalın yazı) -->
+            <td id="row-repair-sum-${rIdx}" class="px-2 py-2 border-r border-slate-400 font-black text-[#FF0000] bg-red-50/50 text-sm">
+              ${stats.rowRepairTotal}
+            </td>
+
+            <!-- SAĞLAM TOPLAM (YEŞİL TONLU VERİ GİRİŞİ HÜCRESİ) -->
+            <td class="p-0 border-r border-emerald-300 bg-emerald-50">
+              <input type="number" inputmode="numeric" min="0"
+                data-row="${rIdx}" data-col="10"
+                value="${row.goodTotal === 0 ? '' : row.goodTotal}" placeholder="0"
+                oninput="handleGoodTotalInput(${rIdx}, this.value)"
+                onkeydown="handleCellKeydown(event, ${rIdx}, 10)"
+                class="grid-input w-full h-11 text-center font-mono-num font-extrabold text-emerald-950 bg-transparent placeholder:text-emerald-400" />
+            </td>
+
+            <!-- TAMİR % (Otomatik =SAATLİK TAMİR TOPLAM / SAĞLAM TOPLAM, #FFC7CE dolgu, #9C0006 yazı) -->
+            <td id="row-pct-${rIdx}" class="px-2 py-2 font-black bg-[#FFC7CE] text-[#9C0006] text-xs sm:text-sm">
+              ${stats.pctText}
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      document.getElementById('modelColorInput').value = repairState.modelColor;
+      document.getElementById('repairDateInput').value = repairState.dateStr;
+      document.getElementById('roomCodeInput').value = repairState.roomCode;
+
+      updateTotalsUI();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function updateTotalsUI() {
+      const totals = calculateAllTotals();
+
+      totals.colSums.forEach((sum, cIdx) => {
+        const el = document.getElementById(`footCol${cIdx}`);
+        if (el) el.textContent = sum;
+      });
+
+      document.getElementById('footGrandRepair').textContent = totals.grandRepair;
+      document.getElementById('footGrandGood').textContent = totals.grandGood;
+      document.getElementById('footGrandPct').textContent = totals.grandPctText;
+    }
+
+    function updateSingleRowCalculatedCells(rIdx) {
+      const stats = calculateRowStats(repairState.rows[rIdx]);
+      const sumEl = document.getElementById(`row-repair-sum-${rIdx}`);
+      const pctEl = document.getElementById(`row-pct-${rIdx}`);
+      if (sumEl) sumEl.textContent = stats.rowRepairTotal;
+      if (pctEl) pctEl.textContent = stats.pctText;
+      updateTotalsUI();
+    }
+
+    // --- 6. BAŞLIK VE HÜCRE DÜZENLEME İŞLEYİCİLERİ ---
+    window.handleHeaderEdit = (colIdx, rawVal) => {
+      repairState.headers[colIdx] = rawVal.toUpperCase();
+      scheduleSave();
+    };
+
+    window.handleSpecialHeaderEdit = (field, rawVal) => {
+      repairState[field] = rawVal.toUpperCase();
+      scheduleSave();
+    };
+
+    window.handleTimeLabelEdit = (rIdx, rawVal) => {
+      repairState.rows[rIdx].timeLabel = rawVal;
+      scheduleSave();
+    };
+
+    window.handleDefectInput = (rIdx, cIdx, rawVal) => {
+      const val = Math.max(0, parseInt(rawVal, 10) || 0);
+      repairState.rows[rIdx].defects[cIdx] = val;
+      updateSingleRowCalculatedCells(rIdx);
+      scheduleSave();
+    };
+
+    window.handleGoodTotalInput = (rIdx, rawVal) => {
+      const val = Math.max(0, parseInt(rawVal, 10) || 0);
+      repairState.rows[rIdx].goodTotal = val;
+      updateSingleRowCalculatedCells(rIdx);
+      scheduleSave();
+    };
+
+    window.updateMetaField = (field, value) => {
+      if (field === 'modelColor') {
+        repairState.modelColor = value.toUpperCase();
+      } else if (field === 'dateStr') {
+        repairState.dateStr = value || getTodayISO();
+      }
+      scheduleSave();
+    };
+
+    // Bölüm sütunundaki tüm saatlik verileri sıfırlayıp başlığı boşaltarak bölümü siler/temizler
+    window.deleteDepartmentColumn = (colIdx) => {
+      const prevName = repairState.headers[colIdx] || `BÖLÜM ${colIdx + 1}`;
+      repairState.headers[colIdx] = '';
+      repairState.rows.forEach((row) => {
+        row.defects[colIdx] = 0;
+      });
+      renderTable();
+      scheduleSave();
+      showToast(`"${prevName}" bölümü silindi ve verileri temizlendi.`);
+    };
+
+    // Klavye Ok Tuşları ve Enter ile Hücreler Arası Geçiş (col: 0..9 tamir, 10 sağlam toplam)
+    window.handleCellKeydown = (e, rIdx, cIdx) => {
+      const maxRow = 8;
+      const maxCol = 10;
+
+      if (e.key === 'Enter' || e.key === 'ArrowDown') {
+        e.preventDefault();
+        if (rIdx < maxRow) focusGridCell(rIdx + 1, cIdx);
+        else if (cIdx < maxCol) focusGridCell(0, cIdx + 1);
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (rIdx > 0) focusGridCell(rIdx - 1, cIdx);
+      } else if (e.key === 'ArrowRight') {
+        if (cIdx < maxCol) {
+          e.preventDefault();
+          focusGridCell(rIdx, cIdx + 1);
+        }
+      } else if (e.key === 'ArrowLeft') {
+        if (cIdx > 0) {
+          e.preventDefault();
+          focusGridCell(rIdx, cIdx - 1);
+        }
+      }
+    };
+
+    function focusGridCell(r, c) {
+      const inp = document.querySelector(`input[data-row="${r}"][data-col="${c}"]`);
+      if (inp) {
+        inp.focus();
+        inp.select();
+      }
+    }
+
+    // --- 7. TABLOYU SIFIRLA (YENİ GÜN) & ODA KODU ---
+    window.openResetConfirmModal = () => {
+      const modal = document.getElementById('resetModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    };
+
+    window.confirmResetTable = () => {
+      const savedCode = repairState.roomCode;
+      const savedModel = repairState.modelColor;
+      const savedHeaders = [...repairState.headers];
+      const savedTimeHeader = repairState.timeHeader;
+      const savedGoodHeader = repairState.goodHeader;
+      const savedTimeLabels = repairState.rows.map(r => r.timeLabel);
+
+      repairState = createDefaultRepairState();
+      repairState.roomCode = savedCode;
+      repairState.modelColor = savedModel;
+      repairState.headers = savedHeaders;
+      repairState.timeHeader = savedTimeHeader;
+      repairState.goodHeader = savedGoodHeader;
+      repairState.rows.forEach((r, idx) => {
+        r.timeLabel = savedTimeLabels[idx] || DEFAULT_TIME_SLOTS[idx];
+      });
+
+      closeModal('resetModal');
+      renderTable();
+      scheduleSave();
+      showToast('Tamir adetleri yeni gün için sıfırlandı (bölüm başlıkları korundu).');
+    };
+
+    window.applyRoomCode = () => {
+      const inp = document.getElementById('roomCodeInput');
+      const val = (inp.value || 'POSKIRAN-ANA').trim().toUpperCase();
+      inp.value = val;
+      repairState.roomCode = val;
+      saveToLocalStorage();
+      subscribeToSyncRoom(val);
+      showToast(`Senkronizasyon kodu "${val}" olarak ayarlandı.`);
+    };
+
+    // --- 8. PNG, PDF VE EXCEL (.XLSX) DIŞA AKTARMA (GÜNCEL BAŞLIKLARLA) ---
+    function getExportDateStamp() {
+      return repairState.dateStr || getTodayISO();
+    }
+
+    window.exportRepairPNG = async () => {
+      const captureEl = document.getElementById('exportCaptureArea');
+      if (!captureEl) return;
+      showToast('PNG görseli oluşturuluyor...');
+      try {
+        const canvas = await html2canvas(captureEl, {
+          scale: 2,
+          backgroundColor: '#ffffff',
+          useCORS: true
+        });
+        const link = document.createElement('a');
+        link.download = `POSKIRAN_TAMIR_TAB_${getExportDateStamp()}.png`;
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+        showToast('PNG görseli indirildi.');
+      } catch (err) {
+        console.error('PNG hatası:', err);
+        showToast('PNG oluşturulurken hata oluştu.', true);
+      }
+    };
+
+    window.exportRepairPDF = async () => {
+      const captureEl = document.getElementById('exportCaptureArea');
+      if (!captureEl) return;
+      showToast('PDF raporu hazırlanıyor...');
+      try {
+        const canvas = await html2canvas(captureEl, {
+          scale: 2,
+          backgroundColor: '#ffffff',
+          useCORS: true
+        });
+        const imgData = canvas.toDataURL('image/png');
+        const { jsPDF } = window.jspdf;
+        const pdf = new jsPDF({
+          orientation: 'landscape',
+          unit: 'mm',
+          format: 'a4'
+        });
+
+        const pageWidth = pdf.internal.pageSize.getWidth();
+        const margin = 10;
+        const usableWidth = pageWidth - margin * 2;
+        const imgHeight = (canvas.height * usableWidth) / canvas.width;
+
+        pdf.addImage(imgData, 'PNG', margin, 12, usableWidth, Math.min(imgHeight, 185));
+        pdf.save(`POSKIRAN_TAMIR_TAB_${getExportDateStamp()}.pdf`);
+        showToast('PDF raporu indirildi.');
+      } catch (err) {
+        console.error('PDF hatası:', err);
+        showToast('PDF oluşturulurken hata oluştu.', true);
+      }
+    };
+
+    window.exportRepairExcel = () => {
+      const totals = calculateAllTotals();
+      const headerRow = [
+        repairState.timeHeader || 'SAAT',
+        ...repairState.headers.map((h, i) => (h || `BÖLÜM ${i + 1}`).replace(/\n/g, ' ')),
+        'SAATLİK TAMİR TOPLAM',
+        (repairState.goodHeader || 'SAĞLAM TOPLAM').replace(/\n/g, ' '),
+        'TAMİR %'
+      ];
+
+      const aoa = [
+        [`MODEL / RENK: ${repairState.modelColor}`, '', '', `TARİH: ${getExportDateStamp()}`, '', '', `SENKRON KODU: ${repairState.roomCode}`],
+        [],
+        headerRow
+      ];
+
+      repairState.rows.forEach((row) => {
+        const stats = calculateRowStats(row);
+        aoa.push([
+          row.timeLabel,
+          ...row.defects,
+          stats.rowRepairTotal,
+          stats.goodTotal,
+          stats.pctText
+        ]);
+      });
+
+      aoa.push([
+        'TOPLAM',
+        ...totals.colSums,
+        totals.grandRepair,
+        totals.grandGood,
+        totals.grandPctText
+      ]);
+
+      const ws = XLSX.utils.aoa_to_sheet(aoa);
+      ws['!cols'] = [
+        { wch: 16 },
+        ...Array(10).fill({ wch: 16 }),
+        { wch: 20 },
+        { wch: 16 },
+        { wch: 12 }
+      ];
+
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'TAMİR TAB');
+      XLSX.writeFile(wb, `POSKIRAN_TAMIR_TAB_${getExportDateStamp()}.xlsx`);
+      showToast('Excel (.xlsx) dosyası güncel başlıklarla indirildi.');
+    };
+
+    // --- 9. TOAST, MODAL VE PWA KURULUMU ---
+    function showToast(msg, isError = false) {
+      const container = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-4 py-3 rounded-xl shadow-lg text-xs sm:text-sm font-bold text-white flex items-center gap-2 transition-opacity ${
+        isError ? 'bg-red-600' : 'bg-slate-900 border border-slate-700'
+      }`;
+      el.innerHTML = `<span class="w-2 h-2 rounded-full ${isError ? 'bg-white' : 'bg-amber-400'}"></span><span>${msg}</span>`;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        setTimeout(() => el.remove(), 300);
+      }, 3000);
+    }
+
+    window.closeModal = (id) => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.classList.add('hidden');
+        el.classList.remove('flex');
+      }
+    };
+
+    function setupPWA() {
+      const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="110" fill="#0f172a"/><rect x="96" y="96" width="320" height="80" rx="16" fill="#FFFF00"/><rect x="96" y="206" width="320" height="210" rx="20" fill="#FF0000"/></svg>`;
+      const iconUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgIcon);
+
+      const manifest = {
+        name: 'POSKIRAN KONFEKSİYON — TAMİR TAKİP TABLOSU',
+        short_name: 'TAMİR TAB.',
+        start_url: '.',
+        display: 'standalone',
+        background_color: '#0f172a',
+        theme_color: '#0f172a',
+        orientation: 'any',
+        icons: [
+          { src: iconUrl, sizes: '192x192', type: 'image/svg+xml', purpose: 'any maskable' },
+          { src: iconUrl, sizes: '512x512', type: 'image/svg+xml', purpose: 'any maskable' }
+        ]
+      };
+
+      const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+      const link = document.createElement('link');
+      link.rel = 'manifest';
+      link.href = URL.createObjectURL(blob);
+      document.head.appendChild(link);
+
+      if ('serviceWorker' in navigator) {
+        const swCode = `
+          self.addEventListener('install', () => self.skipWaiting());
+          self.addEventListener('activate', (e) => e.waitUntil(clients.claim()));
+          self.addEventListener('fetch', (e) => e.respondWith(fetch(e.request).catch(() => caches.match(e.request))));
+        `;
+        try {
+          const swBlob = new Blob([swCode], { type: 'application/javascript' });
+          navigator.serviceWorker.register(URL.createObjectURL(swBlob)).catch(() => {});
+        } catch (e) {}
+      }
+
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredPrompt = e;
+      });
+    }
+
+    window.triggerPWAInstall = async () => {
+      if (deferredPrompt) {
+        deferredPrompt.prompt();
+        await deferredPrompt.userChoice;
+        deferredPrompt = null;
+      } else {
+        const modal = document.getElementById('pwaHelpModal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+    };
+
+    // --- 10. BAŞLANGIÇ ---
+    window.onload = () => {
+      setupPWA();
+      renderTable();
+      initCloudSync();
+    };
+  </script>
+</body>
+</html>
