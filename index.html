@@ -345,12 +345,9 @@
 
     const ROOM_PREF_KEY = 'poskiran_active_room_code';
     const LOCAL_REPAIR_KEY_PREFIX = 'poskiran_sync_';
-    const CLOUD_INDEX_BLOB_ID = '0195a8c4-7f2e-7b1a-9c3d-4e5f6a7b8c9d';
-    const CLOUD_JSONBLOB_API = 'https://jsonblob.com/api/jsonBlob';
-    const DEFAULT_ROOM_BLOB_MAP = {
-      'POSKIRAN-ANA_prod': '0195a8c5-1122-7334-8556-778899aabbcc',
-      'POSKIRAN-ANA_repair': '0195a8c5-2233-7445-9667-8899aabbccdd'
-    };
+    const CLOUD_KV_BASE = 'https://keyvalue.immanuel.co/api/KeyVal';
+    const CLOUD_KV_APP_KEY = 'poskiran2026konfeksiyon';
+    const CLOUD_NTFY_BASE = 'https://ntfy.sh';
 
     // Sessiz PWA Manifest & Service Worker Kaydı (Ekranda buton olmadan tarayıcı kurulumunu destekler)
     (function registerSilentPWA() {
@@ -371,14 +368,14 @@
           manifestLink.href = 'data:application/manifest+json;charset=utf-8,' + encodeURIComponent(JSON.stringify(manifest));
         }
         if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost')) {
-          const swCode = `
-            self.addEventListener('install', (e) => self.skipWaiting());
-            self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
-            self.addEventListener('fetch', (e) => {
-              if (e.request.method !== 'GET') return;
-              e.respondWith(fetch(e.request).catch(() => caches.match(e.request)));
-            });
-          `;
+          const swCode = [
+            "self.addEventListener('install', function(e) { self.skipWaiting(); });",
+            "self.addEventListener('activate', function(e) { e.waitUntil(self.clients.claim()); });",
+            "self.addEventListener('fetch', function(e) {",
+            "  if (e.request.method !== 'GET') return;",
+            "  e.respondWith(fetch(e.request).catch(function() { return caches.match(e.request); }));",
+            "});"
+          ].join('\n');
           const swBlob = new Blob([swCode], { type: 'application/javascript' });
           navigator.serviceWorker.register(URL.createObjectURL(swBlob)).catch(() => {});
         }
@@ -439,6 +436,21 @@
     let broadcastChannel = null;
 
     const appId = typeof __app_id !== 'undefined' ? __app_id : 'poskiran-konfeksiyon-prod';
+
+    function getFirestoreRepairDocRef(roomCode) {
+      const clean = (roomCode || 'POSKIRAN-ANA').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '') || 'POSKIRAN-ANA';
+      return doc(db, 'artifacts', appId, 'public', 'data', `room_${clean}_repair`, 'state');
+    }
+
+    function applyIncomingRepair(rawRepair, remoteTs, sourceLabel = 'Bulut Bağlı') {
+      isRemoteSyncing = true;
+      repairState = normalizeRepairData({ repair: rawRepair, updatedAt: remoteTs, roomCode: repairState.roomCode }, repairState.roomCode);
+      saveToLocalStorage();
+      renderTable();
+      updateSyncBadge('online', sourceLabel);
+      updateLastSyncTimestamp();
+      setTimeout(() => { isRemoteSyncing = false; }, 100);
+    }
 
     function loadFromLocalStorage(roomCode) {
       try {
@@ -512,106 +524,127 @@
       };
     }
 
+    window.addEventListener('storage', (e) => {
+      if (e.key === getRepairStorageKey(repairState.roomCode) && e.newValue) {
+        try {
+          const parsed = JSON.parse(e.newValue);
+          const ts = Number(parsed.updatedAt) || 0;
+          if (ts > (Number(repairState.updatedAt) || 0) && (parsed.repair || parsed)) {
+            applyIncomingRepair(parsed.repair || parsed, ts, 'Yerel Senkron Aktif');
+          }
+        } catch (err) {}
+      }
+    });
+
+    function subscribeToFirestoreRepairRoom(roomCode) {
+      if (!db || !currentUser) return;
+      if (unsubscribeSnapshot) {
+        try { unsubscribeSnapshot(); } catch (e) {}
+      }
+      try {
+        const docRef = getFirestoreRepairDocRef(roomCode);
+        unsubscribeSnapshot = onSnapshot(docRef, (snap) => {
+          if (snap.exists()) {
+            const data = snap.data();
+            const remoteRepair = data?.repair;
+            const remoteTs = Number(data?.updatedAt) || 0;
+            if (remoteRepair && remoteTs > (Number(repairState.updatedAt) || 0) && Date.now() - lastPushedAt > 1200) {
+              applyIncomingRepair(remoteRepair, remoteTs, 'Bulut Bağlı');
+            }
+          }
+        }, () => {});
+      } catch (e) {}
+    }
+
+    async function initCloudSync() {
+      setupBroadcastChannel();
+      startRestCloudPolling(repairState.roomCode);
+
+      try {
+        if (typeof __firebase_config === 'undefined' || !__firebase_config) {
+          await pullFromRestCloud(repairState.roomCode, true);
+          return;
+        }
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        auth = getAuth(app);
+        db = getFirestore(app);
+
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+
+        currentUser = auth.currentUser;
+        if (currentUser) {
+          subscribeToFirestoreRepairRoom(repairState.roomCode);
+        }
+      } catch (err) {
+        await pullFromRestCloud(repairState.roomCode, true);
+      }
+    }
+
     function getRoomSlotName(roomCode) {
       const clean = (roomCode || 'POSKIRAN-ANA').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '') || 'POSKIRAN-ANA';
       return `${clean}_repair`;
     }
 
-    function getCachedBlobId(slotName) {
-      try {
-        return localStorage.getItem(`poskiran_blob_${slotName}`) || DEFAULT_ROOM_BLOB_MAP[slotName] || null;
-      } catch (e) {
-        return DEFAULT_ROOM_BLOB_MAP[slotName] || null;
+    function getNtfyTopic(slotName) {
+      return `poskiran_konf_${slotName.toLowerCase().replace(/[^a-z0-9_]/g, '_')}`;
+    }
+
+    let ntfyEventSource = null;
+
+    function startRealtimePubSubStream(roomCode) {
+      if (ntfyEventSource) {
+        try { ntfyEventSource.close(); } catch (e) {}
+        ntfyEventSource = null;
       }
-    }
-
-    function setCachedBlobId(slotName, blobId) {
-      if (!blobId) return;
-      try { localStorage.setItem(`poskiran_blob_${slotName}`, blobId); } catch (e) {}
-    }
-
-    async function resolveCloudBlobUrl(slotName, createIfMissing = false) {
-      let blobId = getCachedBlobId(slotName);
-
+      if (typeof EventSource === 'undefined') return;
+      const slotName = getRoomSlotName(roomCode);
+      const topic = getNtfyTopic(slotName);
       try {
-        const idxRes = await fetch(`${CLOUD_JSONBLOB_API}/${CLOUD_INDEX_BLOB_ID}?t=${Date.now()}`, {
-          method: 'GET',
-          headers: { 'Accept': 'application/json' },
-          cache: 'no-store'
-        });
-        if (idxRes.ok) {
-          const idxData = await idxRes.json();
-          if (idxData && typeof idxData === 'object' && idxData[slotName]) {
-            blobId = idxData[slotName];
-            setCachedBlobId(slotName, blobId);
-          } else if (createIfMissing) {
-            if (!blobId) {
-              const createRes = await fetch(CLOUD_JSONBLOB_API, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-                body: JSON.stringify({ updatedAt: 0 })
-              });
-              const loc = createRes.headers.get('Location') || createRes.headers.get('x-jsonblob');
-              if (loc) {
-                blobId = loc.split('/').pop();
-                setCachedBlobId(slotName, blobId);
-              }
+        ntfyEventSource = new EventSource(`${CLOUD_NTFY_BASE}/${topic}/sse?since=all`);
+        ntfyEventSource.onmessage = (ev) => {
+          try {
+            const wrapper = JSON.parse(ev.data);
+            if (!wrapper || wrapper.event !== 'message' || !wrapper.message) return;
+            const data = JSON.parse(wrapper.message);
+            const remoteRepair = data?.repair;
+            const remoteTs = Number(data?.updatedAt) || 0;
+            if (remoteRepair && remoteTs > (Number(repairState.updatedAt) || 0) && Date.now() - lastPushedAt > 1200) {
+              applyIncomingRepair(remoteRepair, remoteTs, 'Bulut Bağlı');
             }
-            if (blobId) {
-              const updatedIdx = { ...(idxData && typeof idxData === 'object' ? idxData : {}), [slotName]: blobId };
-              await fetch(`${CLOUD_JSONBLOB_API}/${CLOUD_INDEX_BLOB_ID}`, {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-                body: JSON.stringify(updatedIdx)
-              }).catch(() => {});
-            }
-          }
-        }
+          } catch (e) {}
+        };
       } catch (e) {}
-
-      if (!blobId && createIfMissing) {
-        try {
-          const createRes = await fetch(CLOUD_JSONBLOB_API, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-            body: JSON.stringify({ updatedAt: 0 })
-          });
-          const loc = createRes.headers.get('Location') || createRes.headers.get('x-jsonblob');
-          if (loc) {
-            blobId = loc.split('/').pop();
-            setCachedBlobId(slotName, blobId);
-          }
-        } catch (e) {}
-      }
-
-      return blobId ? `${CLOUD_JSONBLOB_API}/${blobId}` : null;
     }
 
     async function pushToRestCloud(payload) {
       const slotName = getRoomSlotName(payload.roomCode);
+      const serialized = JSON.stringify(payload);
+      let okAny = false;
+
+      // 1. Deterministik Key-Value Bulut Depolama
       try {
-        let url = await resolveCloudBlobUrl(slotName, true);
-        if (!url) return false;
-        let res = await fetch(url, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-          body: JSON.stringify(payload)
+        const kvUrl = `${CLOUD_KV_BASE}/UpdateValue/${CLOUD_KV_APP_KEY}/${encodeURIComponent(slotName)}/${encodeURIComponent(serialized)}`;
+        const res = await fetch(kvUrl, { method: 'POST', cache: 'no-store' });
+        if (res.ok) okAny = true;
+      } catch (e) {}
+
+      // 2. Gerçek Zamanlı Bulut Yayın Kanalı
+      try {
+        const topic = getNtfyTopic(slotName);
+        const pubRes = await fetch(`${CLOUD_NTFY_BASE}/${topic}`, {
+          method: 'POST',
+          headers: { 'Title': slotName },
+          body: serialized
         });
-        if (res.status === 404) {
-          try { localStorage.removeItem(`poskiran_blob_${slotName}`); } catch (e) {}
-          url = await resolveCloudBlobUrl(slotName, true);
-          if (url) {
-            res = await fetch(url, {
-              method: 'PUT',
-              headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-              body: JSON.stringify(payload)
-            });
-          }
-        }
-        return res.ok;
-      } catch (e) {
-        return false;
-      }
+        if (pubRes.ok) okAny = true;
+      } catch (e) {}
+
+      return okAny;
     }
 
     async function pullFromRestCloud(roomCode, pushIfEmpty = false) {
@@ -620,53 +653,78 @@
         return false;
       }
       const slotName = getRoomSlotName(roomCode);
+      let latestRemote = null;
+
+      // 1. KeyValue bulut deposundan oku
       try {
-        const url = await resolveCloudBlobUrl(slotName, false);
-        if (!url) {
-          if (pushIfEmpty && (Number(repairState.updatedAt) || 0) > 0) {
-            await pushRepairToCloud();
-          }
-          updateSyncBadge('online', 'Bulut Bağlı');
-          return true;
-        }
-        const res = await fetch(`${url}?t=${Date.now()}`, {
+        const kvRes = await fetch(`${CLOUD_KV_BASE}/GetValue/${CLOUD_KV_APP_KEY}/${encodeURIComponent(slotName)}?t=${Date.now()}`, {
           method: 'GET',
-          headers: { 'Accept': 'application/json' },
           cache: 'no-store'
         });
-        if (res.ok) {
-          const data = await res.json();
-          const remoteRepair = data?.repair;
-          const remoteTs = Number(data?.updatedAt) || 0;
-
-          if (remoteRepair && remoteTs > (Number(repairState.updatedAt) || 0) && Date.now() - lastPushedAt > 1200) {
-            applyIncomingRepair(remoteRepair, remoteTs, 'Bulut Bağlı');
-            return true;
-          } else if (remoteRepair && remoteTs > 0) {
-            updateSyncBadge('online', 'Bulut Bağlı');
-            updateLastSyncTimestamp();
-            return true;
-          } else if (pushIfEmpty && (Number(repairState.updatedAt) || 0) > 0) {
-            await pushRepairToCloud();
+        if (kvRes.ok) {
+          let rawText = await kvRes.text();
+          if (rawText) {
+            let parsed = JSON.parse(rawText);
+            if (typeof parsed === 'string') parsed = JSON.parse(parsed);
+            if (parsed && parsed.repair) latestRemote = parsed;
           }
-        } else if (res.status === 404 && pushIfEmpty && (Number(repairState.updatedAt) || 0) > 0) {
-          await pushRepairToCloud();
+        }
+      } catch (e) {}
+
+      // 2. Ntfy kalıcı mesaj kanalından en son yayını kontrol et
+      try {
+        const topic = getNtfyTopic(slotName);
+        const ntfyRes = await fetch(`${CLOUD_NTFY_BASE}/${topic}/json?poll=1&since=all`, {
+          method: 'GET',
+          cache: 'no-store'
+        });
+        if (ntfyRes.ok) {
+          const lines = (await ntfyRes.text()).trim().split('\n');
+          for (let i = lines.length - 1; i >= 0; i--) {
+            if (!lines[i]) continue;
+            try {
+              const ev = JSON.parse(lines[i]);
+              if (ev.event === 'message' && ev.message) {
+                const msgData = JSON.parse(ev.message);
+                if (msgData && msgData.repair) {
+                  if (!latestRemote || (Number(msgData.updatedAt) || 0) > (Number(latestRemote.updatedAt) || 0)) {
+                    latestRemote = msgData;
+                  }
+                  break;
+                }
+              }
+            } catch (err) {}
+          }
+        }
+      } catch (e) {}
+
+      if (latestRemote) {
+        const remoteRepair = latestRemote.repair;
+        const remoteTs = Number(latestRemote.updatedAt) || 0;
+        if (remoteRepair && remoteTs > (Number(repairState.updatedAt) || 0) && Date.now() - lastPushedAt > 1200) {
+          applyIncomingRepair(remoteRepair, remoteTs, 'Bulut Bağlı');
+          return true;
         }
         updateSyncBadge('online', 'Bulut Bağlı');
+        updateLastSyncTimestamp();
         return true;
-      } catch (e) {
-        return false;
+      } else if (pushIfEmpty && (Number(repairState.updatedAt) || 0) > 0) {
+        await pushRepairToCloud();
       }
+
+      updateSyncBadge('online', 'Bulut Bağlı');
+      return true;
     }
 
     function startRestCloudPolling(roomCode) {
       if (cloudPollInterval) clearInterval(cloudPollInterval);
+      startRealtimePubSubStream(roomCode);
       pullFromRestCloud(roomCode, false);
       cloudPollInterval = setInterval(() => {
         if (!document.hidden) {
           pullFromRestCloud(repairState.roomCode, false);
         }
-      }, 2200);
+      }, 2500);
     }
 
     async function pushRepairToCloud() {
@@ -703,10 +761,12 @@
 
       const tasks = [pushToRestCloud(payload)];
       if (db && currentUser) {
-        const docRef = getFirestoreRepairDocRef(repairState.roomCode);
-        tasks.push(
-          setDoc(docRef, payload, { merge: true }).then(() => true).catch(() => false)
-        );
+        try {
+          const docRef = getFirestoreRepairDocRef(repairState.roomCode);
+          tasks.push(
+            setDoc(docRef, payload, { merge: true }).then(() => true).catch(() => false)
+          );
+        } catch (e) {}
       }
 
       const results = await Promise.all(tasks);
