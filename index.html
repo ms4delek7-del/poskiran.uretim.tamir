@@ -64,9 +64,9 @@
       line-height: 1.15;
     }
     .header-edit-input:focus {
-      outline: 2px solid #334155;
+      outline: 2px solid #15803d;
       outline-offset: -2px;
-      background-color: #cbd5e1;
+      background-color: #dcfce7;
     }
     .header-edit-input-green:focus {
       outline: 2px solid #ffffff;
@@ -227,7 +227,7 @@
           </div>
 
           <!-- EXCEL TAMİR TAB. BİREBİR TABLO YAPISI -->
-          <div class="custom-scroll overflow-x-auto">
+          <div id="repairTableScrollWrap" class="custom-scroll overflow-x-auto">
             <table class="w-full border-collapse text-center text-xs sm:text-sm" id="repairEntryTable">
               <thead>
                 <tr id="repairTableHeaderRow" class="font-black text-[11px] sm:text-xs tracking-tight border-b-2 border-slate-900">
@@ -883,7 +883,7 @@
       if (!headerRow) return;
 
       const defectHeadersHtml = repairState.headers.map((title, idx) => `
-        <th class="p-0 bg-[#e5e7eb] border-r border-[#9ca3af] min-w-[96px] align-middle relative group">
+        <th class="p-0 bg-[#f0fdf4] border-r border-[#86efac] min-w-[96px] align-middle relative group">
           <div class="flex flex-col h-14 justify-center relative">
             ${repairState.headers.length > 1 ? `
               <button type="button"
@@ -898,24 +898,24 @@
               aria-label="Bölüm Başlığı ${idx + 1}"
               oninput="handleHeaderEdit(${idx}, this.value)"
               onblur="this.value = this.value.toUpperCase()"
-              class="header-edit-input w-full px-1.5 py-1 bg-transparent text-center font-black text-[11px] sm:text-xs text-[#1f2937] uppercase tracking-tight block cursor-text"
+              class="header-edit-input w-full px-1.5 py-1 bg-transparent text-center font-black text-[11px] sm:text-xs text-[#14532d] uppercase tracking-tight block cursor-text"
               placeholder="BÖLÜM ${idx + 1}">${escapeHtml(title)}</textarea>
           </div>
         </th>
       `).join('');
 
       headerRow.innerHTML = `
-        <!-- DÜZENLENEBİLİR SAAT BAŞLIĞI (GRİ TONLU TEMA) -->
-        <th class="sticky-time-col p-0 bg-[#d1d5db] border-r border-[#9ca3af] min-w-[116px] align-middle">
+        <!-- DÜZENLENEBİLİR SAAT BAŞLIĞI (YEŞİL TEMA) -->
+        <th class="sticky-time-col p-0 bg-[#15803d] border-r border-[#166534] min-w-[116px] align-middle">
           <input type="text"
             aria-label="Saat Sütun Başlığı"
             value="${escapeHtml(repairState.timeHeader)}"
             oninput="handleSpecialHeaderEdit('timeHeader', this.value)"
             onblur="this.value = this.value.toUpperCase()"
-            class="header-edit-input w-full h-14 px-2 bg-transparent text-center font-black text-[11px] sm:text-xs text-[#1f2937] uppercase cursor-text" />
+            class="header-edit-input header-edit-input-green w-full h-14 px-2 bg-transparent text-center font-black text-[11px] sm:text-xs text-white uppercase cursor-text" />
         </th>
 
-        <!-- DİNAMİK TAMİR BÖLÜMÜ BAŞLIKLARI (GRİ TONLU TEMA) -->
+        <!-- DİNAMİK TAMİR BÖLÜMÜ BAŞLIKLARI (YEŞİL & BEYAZ TEMA) -->
         ${defectHeadersHtml}
 
         <!-- SAATLİK TAMİR TOPLAM (KIRMIZI) -->
@@ -951,7 +951,7 @@
         const defectInputsHtml = Array.from({ length: colCount }, (_, cIdx) => {
           const val = Number(row.defects[cIdx]) || 0;
           return `
-            <td class="p-0 border-r border-slate-300 bg-white">
+            <td class="p-0 border-r border-[#bbf7d0] bg-white">
               <input type="number" inputmode="numeric" min="0"
                 data-row="${rIdx}" data-col="${cIdx}"
                 value="${val === 0 ? '' : val}" placeholder="0"
@@ -963,14 +963,14 @@
         }).join('');
 
         return `
-          <tr id="repair-row-${rIdx}" class="hover:bg-slate-50 transition-colors">
-            <!-- DÜZENLENEBİLİR SAAT DİLİMİ HÜCRESİ (GRİ TONLU TEMA, SATIR SİLME BUTONU YOK) -->
-            <td class="sticky-time-col p-0 bg-[#e5e7eb] border-r border-[#9ca3af]">
+          <tr id="repair-row-${rIdx}" class="hover:bg-emerald-50/40 transition-colors">
+            <!-- DÜZENLENEBİLİR SAAT DİLİMİ HÜCRESİ (YEŞİL & BEYAZ TEMA) -->
+            <td class="sticky-time-col p-0 bg-[#dcfce7] border-r border-[#86efac]">
               <input type="text"
                 aria-label="Saat Dilimi ${rIdx + 1}"
                 value="${escapeHtml(row.timeLabel)}"
                 oninput="handleTimeLabelEdit(${rIdx}, this.value)"
-                class="header-edit-input w-full h-11 px-2 bg-transparent text-center font-mono-num font-black text-xs sm:text-sm text-[#1f2937]" />
+                class="header-edit-input w-full h-11 px-2 bg-transparent text-center font-mono-num font-black text-xs sm:text-sm text-[#14532d]" />
             </td>
 
             <!-- Dinamik Tamir Türü Hücreleri -->
@@ -1295,20 +1295,33 @@
 
     window.exportRepairPNG = async () => {
       const captureEl = document.getElementById('exportCaptureArea');
+      const tableWrap = document.getElementById('repairTableScrollWrap');
+      const tableEl = document.getElementById('repairEntryTable');
       const inner = document.getElementById('scaleInnerWrapper');
       if (!captureEl) return;
 
-      showToast('PNG görseli hazırlanıyor...');
+      showToast('Tüm tablo PNG görseli olarak hazırlanıyor...');
       const prevTransform = inner ? inner.style.transform : '';
       const prevWidth = inner ? inner.style.width : '';
+      const prevCapWidth = captureEl.style.width;
+      const prevCapMaxWidth = captureEl.style.maxWidth;
+      const prevWrapOverflow = tableWrap ? tableWrap.style.overflowX : '';
+
       if (inner) {
         inner.style.transform = 'scale(1)';
         inner.style.width = '100%';
       }
 
+      const fullTableWidth = tableEl ? Math.max(tableEl.scrollWidth + 4, captureEl.offsetWidth) : captureEl.offsetWidth;
+      captureEl.style.width = `${fullTableWidth}px`;
+      captureEl.style.maxWidth = 'none';
+      if (tableWrap) tableWrap.style.overflowX = 'visible';
+
       try {
         const canvas = await html2canvas(captureEl, {
           scale: 2,
+          width: fullTableWidth,
+          windowWidth: fullTableWidth + 64,
           backgroundColor: '#ffffff',
           useCORS: true
         });
@@ -1321,6 +1334,83 @@
         console.error('PNG hatası:', err);
         showToast('PNG oluşturulurken hata oluştu.', true);
       } finally {
+        captureEl.style.width = prevCapWidth;
+        captureEl.style.maxWidth = prevCapMaxWidth;
+        if (tableWrap) tableWrap.style.overflowX = prevWrapOverflow;
+        if (inner) {
+          inner.style.transform = prevTransform;
+          inner.style.width = prevWidth;
+          updateScaleWrapperLayout();
+        }
+      }
+    };
+
+    window.exportRepairPDF = async () => {
+      const captureEl = document.getElementById('exportCaptureArea');
+      const tableWrap = document.getElementById('repairTableScrollWrap');
+      const tableEl = document.getElementById('repairEntryTable');
+      const inner = document.getElementById('scaleInnerWrapper');
+      if (!captureEl) return;
+
+      showToast('Tüm tablo PDF raporu olarak hazırlanıyor...');
+      const prevTransform = inner ? inner.style.transform : '';
+      const prevWidth = inner ? inner.style.width : '';
+      const prevCapWidth = captureEl.style.width;
+      const prevCapMaxWidth = captureEl.style.maxWidth;
+      const prevWrapOverflow = tableWrap ? tableWrap.style.overflowX : '';
+
+      if (inner) {
+        inner.style.transform = 'scale(1)';
+        inner.style.width = '100%';
+      }
+
+      const fullTableWidth = tableEl ? Math.max(tableEl.scrollWidth + 4, captureEl.offsetWidth) : captureEl.offsetWidth;
+      captureEl.style.width = `${fullTableWidth}px`;
+      captureEl.style.maxWidth = 'none';
+      if (tableWrap) tableWrap.style.overflowX = 'visible';
+
+      try {
+        const canvas = await html2canvas(captureEl, {
+          scale: 2,
+          width: fullTableWidth,
+          windowWidth: fullTableWidth + 64,
+          backgroundColor: '#ffffff',
+          useCORS: true
+        });
+        const imgData = canvas.toDataURL('image/png');
+        const { jsPDF } = window.jspdf;
+        const pdf = new jsPDF({
+          orientation: 'landscape',
+          unit: 'mm',
+          format: 'a4'
+        });
+
+        const pageWidth = pdf.internal.pageSize.getWidth();
+        const pageHeight = pdf.internal.pageSize.getHeight();
+        const margin = 8;
+        const usableWidth = pageWidth - margin * 2;
+        const usableHeight = pageHeight - margin * 2;
+        let imgHeight = (canvas.height * usableWidth) / canvas.width;
+        let imgWidth = usableWidth;
+
+        if (imgHeight > usableHeight) {
+          imgHeight = usableHeight;
+          imgWidth = (canvas.width * usableHeight) / canvas.height;
+        }
+
+        const xOffset = margin + (usableWidth - imgWidth) / 2;
+        const yOffset = margin + (usableHeight - imgHeight) / 2;
+
+        pdf.addImage(imgData, 'PNG', xOffset, yOffset, imgWidth, imgHeight);
+        pdf.save(`POSKIRAN_TAMIR_TAB_${getExportFileStamp()}.pdf`);
+        showToast('PDF raporu indirildi.');
+      } catch (err) {
+        console.error('PDF hatası:', err);
+        showToast('PDF oluşturulurken hata oluştu.', true);
+      } finally {
+        captureEl.style.width = prevCapWidth;
+        captureEl.style.maxWidth = prevCapMaxWidth;
+        if (tableWrap) tableWrap.style.overflowX = prevWrapOverflow;
         if (inner) {
           inner.style.transform = prevTransform;
           inner.style.width = prevWidth;
