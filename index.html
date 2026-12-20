@@ -626,21 +626,23 @@
         const pubRes = await fetch(`${CLOUD_NTFY_BASE}/${topic}`, {
           method: 'POST',
           headers: {
-            'Title': slotName,
-            'Content-Type': 'text/plain;charset=UTF-8'
+            'Content-Type': 'text/plain;charset=UTF-8',
+            'Cache': 'yes'
           },
           body: serialized
         });
         if (pubRes.ok) okAny = true;
       } catch (e) {}
 
-      // 2. Deterministik Key-Value Bulut Depolama (Kısa/orta veriler için yedek)
+      // 2. Deterministik Key-Value Bulut Depolama (Yedek)
       try {
-        if (serialized.length < 1800) {
-          const kvUrl = `${CLOUD_KV_BASE}/UpdateValue/${CLOUD_KV_APP_KEY}/${encodeURIComponent(slotName)}/${encodeURIComponent(serialized)}`;
-          const res = await fetch(kvUrl, { method: 'POST', cache: 'no-store' });
-          if (res.ok) okAny = true;
-        }
+        const kvUrl = `${CLOUD_KV_BASE}/UpdateValue/${CLOUD_KV_APP_KEY}/${encodeURIComponent(slotName)}`;
+        const res = await fetch(kvUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+          body: serialized
+        });
+        if (res.ok) okAny = true;
       } catch (e) {}
 
       return okAny;
@@ -669,10 +671,10 @@
       const slotName = getRoomSlotName(roomCode);
       let latestRemote = null;
 
-      // 1. Ntfy kalıcı mesaj kanalından en son yayını oku (Cihazlar arası en güvenilir yöntem)
+      // 1. Ntfy kalıcı mesaj kanalından en son yayını oku (since=24h)
       try {
         const topic = getNtfyTopic(slotName);
-        const ntfyRes = await fetch(`${CLOUD_NTFY_BASE}/${topic}/json?poll=1&since=all`, {
+        const ntfyRes = await fetch(`${CLOUD_NTFY_BASE}/${topic}/json?poll=1&since=24h`, {
           method: 'GET',
           cache: 'no-store'
         });
@@ -758,7 +760,7 @@
         if (!document.hidden) {
           pullFromRestCloud(repairState.roomCode, false);
         }
-      }, 2500);
+      }, 8000);
     }
 
     async function pushRepairToCloud() {
@@ -824,6 +826,8 @@
     window.forceSyncNow = async () => {
       const icon = document.getElementById('syncSpinIcon');
       if (icon) icon.classList.add('animate-spin');
+      lastSeenRepairHash = '';
+      lastPushedAt = 0;
       await pushRepairToCloud();
       await pullFromRestCloud(repairState.roomCode, false);
       if (icon) setTimeout(() => icon.classList.remove('animate-spin'), 450);
