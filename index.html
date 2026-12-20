@@ -688,11 +688,23 @@
             if (!lines[i]) continue;
             try {
               const ev = JSON.parse(lines[i]);
-              if (ev.event === 'message' && ev.message) {
-                const msgData = JSON.parse(ev.message);
-                if (msgData && msgData.repair) {
-                  latestRemote = msgData;
-                  break;
+              if (ev.event === 'message') {
+                if (ev.message && ev.message.trim().startsWith('{')) {
+                  const msgData = JSON.parse(ev.message);
+                  if (msgData && msgData.repair) {
+                    latestRemote = msgData;
+                    break;
+                  }
+                }
+                if (ev.attachment && ev.attachment.url) {
+                  const attRes = await fetch(ev.attachment.url, { cache: 'no-store' });
+                  if (attRes.ok) {
+                    const attData = await attRes.json();
+                    if (attData && attData.repair) {
+                      latestRemote = attData;
+                      break;
+                    }
+                  }
                 }
               }
             } catch (err) {}
