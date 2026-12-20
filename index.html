@@ -13,27 +13,7 @@
 
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
-
-  <!-- Google Fonts: Inter & JetBrains Mono -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet">
-
-  <!-- Lucide Icons -->
-  <script src="https://unpkg.com/lucide@latest"></script>
-
-  <!-- PNG, PDF ve Excel (XLSX) Dışa Aktarım Kütüphaneleri -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-
   <style>
-    body {
-      font-family: 'Inter', sans-serif;
-      background-color: #e2e8f0;
-      color: #0f172a;
-      -webkit-tap-highlight-color: transparent;
-    }
     .font-mono-num {
       font-family: 'JetBrains Mono', monospace;
       font-variant-numeric: tabular-nums;
@@ -390,18 +370,26 @@
       return `${d}.${m}.${y}`;
     }
 
+    function normalizeRoomCode(roomCode) {
+      return String(roomCode || 'POSKIRAN-ANA')
+        .trim()
+        .toUpperCase()
+        .replace(/İ/g, 'I').replace(/Ş/g, 'S').replace(/Ğ/g, 'G')
+        .replace(/Ü/g, 'U').replace(/Ö/g, 'O').replace(/Ç/g, 'C')
+        .replace(/[^A-Z0-9_-]/g, '') || 'POSKIRAN-ANA';
+    }
+
     function getSavedRoomCode() {
       try {
         const saved = localStorage.getItem(ROOM_PREF_KEY);
-        return (saved || 'POSKIRAN-ANA').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '') || 'POSKIRAN-ANA';
+        return normalizeRoomCode(saved);
       } catch (e) {
         return 'POSKIRAN-ANA';
       }
     }
 
     function getRepairStorageKey(room) {
-      const clean = (room || 'POSKIRAN-ANA').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '') || 'POSKIRAN-ANA';
-      return `${LOCAL_REPAIR_KEY_PREFIX}${clean}_repair`;
+      return `${LOCAL_REPAIR_KEY_PREFIX}${normalizeRoomCode(room)}_repair`;
     }
 
     function createDefaultRepairState(roomCode = 'POSKIRAN-ANA') {
@@ -586,8 +574,7 @@
     }
 
     function getRoomSlotName(roomCode) {
-      const clean = (roomCode || 'POSKIRAN-ANA').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '') || 'POSKIRAN-ANA';
-      return `${clean}_repair`;
+      return `${normalizeRoomCode(roomCode)}_repair`;
     }
 
     function getNtfyTopic(slotName) {
@@ -606,15 +593,22 @@
       const topic = getNtfyTopic(slotName);
       try {
         ntfyEventSource = new EventSource(`${CLOUD_NTFY_BASE}/${topic}/sse?since=all`);
-        ntfyEventSource.onmessage = (ev) => {
+        ntfyEventSource.onmessage = async (ev) => {
           try {
             const wrapper = JSON.parse(ev.data);
-            if (!wrapper || wrapper.event !== 'message' || !wrapper.message) return;
-            const data = JSON.parse(wrapper.message);
+            if (!wrapper || wrapper.event !== 'message') return;
+            let data = null;
+            if (wrapper.message && wrapper.message.trim().startsWith('{')) {
+              data = JSON.parse(wrapper.message);
+            } else if (wrapper.attachment && wrapper.attachment.url) {
+              const attRes = await fetch(wrapper.attachment.url, { cache: 'no-store' });
+              if (attRes.ok) data = await attRes.json();
+            }
             const remoteRepair = data?.repair;
-            const remoteTs = Number(data?.updatedAt) || 0;
-            if (remoteRepair && remoteTs > (Number(repairState.updatedAt) || 0) && Date.now() - lastPushedAt > 1200) {
-              applyIncomingRepair(remoteRepair, remoteTs, 'Bulut Bağlı');
+            const remoteHash = computeSimpleHash(remoteRepair);
+            if (remoteRepair && remoteHash && remoteHash !== lastSeenRepairHash && Date.now() - lastPushedAt > 1200) {
+              lastSeenRepairHash = remoteHash;
+              applyIncomingRepair(remoteRepair, Math.max(Number(data?.updatedAt) || 0, Date.now()), 'Bulut Bağlı');
             }
           } catch (e) {}
         };
@@ -1308,9 +1302,13 @@
 
     window.applyRoomCode = async () => {
       const inp = document.getElementById('roomCodeInput');
-      const val = (inp.value || 'POSKIRAN-ANA').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '') || 'POSKIRAN-ANA';
+      const val = normalizeRoomCode(inp.value);
       inp.value = val;
       try { localStorage.setItem(ROOM_PREF_KEY, val); } catch (e) {}
+
+      // Yeni oda koduna geçerken eski hash ve zaman damgasını sıfırla
+      lastSeenRepairHash = '';
+      lastPushedAt = 0;
 
       const localCached = loadFromLocalStorage(val);
       if (localCached) {
@@ -1451,61 +1449,6 @@
         captureEl.style.width = prevCapWidth;
         captureEl.style.maxWidth = prevCapMaxWidth;
         if (tableWrap) tableWrap.style.overflowX = prevWrapOverflow;
-        if (inner) {
-          inner.style.transform = prevTransform;
-          inner.style.width = prevWidth;
-          updateScaleWrapperLayout();
-        }
-      }
-    };
-
-    window.exportRepairPDF = async () => {
-      const captureEl = document.getElementById('exportCaptureArea');
-      const inner = document.getElementById('scaleInnerWrapper');
-      if (!captureEl) return;
-
-      showToast('PDF raporu hazırlanıyor...');
-      const prevTransform = inner ? inner.style.transform : '';
-      const prevWidth = inner ? inner.style.width : '';
-      if (inner) {
-        inner.style.transform = 'scale(1)';
-        inner.style.width = '100%';
-      }
-
-      try {
-        const canvas = await html2canvas(captureEl, {
-          scale: 2,
-          backgroundColor: '#ffffff',
-          useCORS: true
-        });
-        const imgData = canvas.toDataURL('image/png');
-        const { jsPDF } = window.jspdf;
-        const pdf = new jsPDF({
-          orientation: 'landscape',
-          unit: 'mm',
-          format: 'a4'
-        });
-
-        const pageWidth = pdf.internal.pageSize.getWidth();
-        const pageHeight = pdf.internal.pageSize.getHeight();
-        const margin = 10;
-        const usableWidth = pageWidth - margin * 2;
-        const usableHeight = pageHeight - margin * 2;
-        let imgHeight = (canvas.height * usableWidth) / canvas.width;
-        let imgWidth = usableWidth;
-
-        if (imgHeight > usableHeight) {
-          imgHeight = usableHeight;
-          imgWidth = (canvas.width * usableHeight) / canvas.height;
-        }
-
-        pdf.addImage(imgData, 'PNG', margin, margin, imgWidth, imgHeight);
-        pdf.save(`POSKIRAN_TAMIR_TAB_${getExportFileStamp()}.pdf`);
-        showToast('PDF raporu indirildi.');
-      } catch (err) {
-        console.error('PDF hatası:', err);
-        showToast('PDF oluşturulurken hata oluştu.', true);
-      } finally {
         if (inner) {
           inner.style.transform = prevTransform;
           inner.style.width = prevWidth;
