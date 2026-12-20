@@ -626,25 +626,45 @@
       const serialized = JSON.stringify(payload);
       let okAny = false;
 
-      // 1. Deterministik Key-Value Bulut Depolama
-      try {
-        const kvUrl = `${CLOUD_KV_BASE}/UpdateValue/${CLOUD_KV_APP_KEY}/${encodeURIComponent(slotName)}/${encodeURIComponent(serialized)}`;
-        const res = await fetch(kvUrl, { method: 'POST', cache: 'no-store' });
-        if (res.ok) okAny = true;
-      } catch (e) {}
-
-      // 2. Gerçek Zamanlı Bulut Yayın Kanalı
+      // 1. Gerçek Zamanlı Bulut Yayın Kanalı (POST body ile URL uzunluk sınırına takılmaz)
       try {
         const topic = getNtfyTopic(slotName);
         const pubRes = await fetch(`${CLOUD_NTFY_BASE}/${topic}`, {
           method: 'POST',
-          headers: { 'Title': slotName },
+          headers: {
+            'Title': slotName,
+            'Content-Type': 'text/plain;charset=UTF-8'
+          },
           body: serialized
         });
         if (pubRes.ok) okAny = true;
       } catch (e) {}
 
+      // 2. Deterministik Key-Value Bulut Depolama (Kısa/orta veriler için yedek)
+      try {
+        if (serialized.length < 1800) {
+          const kvUrl = `${CLOUD_KV_BASE}/UpdateValue/${CLOUD_KV_APP_KEY}/${encodeURIComponent(slotName)}/${encodeURIComponent(serialized)}`;
+          const res = await fetch(kvUrl, { method: 'POST', cache: 'no-store' });
+          if (res.ok) okAny = true;
+        }
+      } catch (e) {}
+
       return okAny;
+    }
+
+    let lastSeenRepairHash = '';
+
+    function computeSimpleHash(obj) {
+      try {
+        const s = JSON.stringify(obj);
+        let h = 0;
+        for (let i = 0; i < s.length; i++) {
+          h = ((h << 5) - h + s.charCodeAt(i)) | 0;
+        }
+        return String(h);
+      } catch (e) {
+        return '';
+      }
     }
 
     async function pullFromRestCloud(roomCode, pushIfEmpty = false) {
@@ -655,23 +675,7 @@
       const slotName = getRoomSlotName(roomCode);
       let latestRemote = null;
 
-      // 1. KeyValue bulut deposundan oku
-      try {
-        const kvRes = await fetch(`${CLOUD_KV_BASE}/GetValue/${CLOUD_KV_APP_KEY}/${encodeURIComponent(slotName)}?t=${Date.now()}`, {
-          method: 'GET',
-          cache: 'no-store'
-        });
-        if (kvRes.ok) {
-          let rawText = await kvRes.text();
-          if (rawText) {
-            let parsed = JSON.parse(rawText);
-            if (typeof parsed === 'string') parsed = JSON.parse(parsed);
-            if (parsed && parsed.repair) latestRemote = parsed;
-          }
-        }
-      } catch (e) {}
-
-      // 2. Ntfy kalıcı mesaj kanalından en son yayını kontrol et
+      // 1. Ntfy kalıcı mesaj kanalından en son yayını oku (Cihazlar arası en güvenilir yöntem)
       try {
         const topic = getNtfyTopic(slotName);
         const ntfyRes = await fetch(`${CLOUD_NTFY_BASE}/${topic}/json?poll=1&since=all`, {
@@ -687,9 +691,7 @@
               if (ev.event === 'message' && ev.message) {
                 const msgData = JSON.parse(ev.message);
                 if (msgData && msgData.repair) {
-                  if (!latestRemote || (Number(msgData.updatedAt) || 0) > (Number(latestRemote.updatedAt) || 0)) {
-                    latestRemote = msgData;
-                  }
+                  latestRemote = msgData;
                   break;
                 }
               }
@@ -698,11 +700,31 @@
         }
       } catch (e) {}
 
+      // 2. Yedek: KeyValue bulut deposundan oku
+      if (!latestRemote) {
+        try {
+          const kvRes = await fetch(`${CLOUD_KV_BASE}/GetValue/${CLOUD_KV_APP_KEY}/${encodeURIComponent(slotName)}?t=${Date.now()}`, {
+            method: 'GET',
+            cache: 'no-store'
+          });
+          if (kvRes.ok) {
+            let rawText = await kvRes.text();
+            if (rawText) {
+              let parsed = JSON.parse(rawText);
+              if (typeof parsed === 'string') parsed = JSON.parse(parsed);
+              if (parsed && parsed.repair) latestRemote = parsed;
+            }
+          }
+        } catch (e) {}
+      }
+
       if (latestRemote) {
         const remoteRepair = latestRemote.repair;
         const remoteTs = Number(latestRemote.updatedAt) || 0;
-        if (remoteRepair && remoteTs > (Number(repairState.updatedAt) || 0) && Date.now() - lastPushedAt > 1200) {
-          applyIncomingRepair(remoteRepair, remoteTs, 'Bulut Bağlı');
+        const remoteHash = computeSimpleHash(remoteRepair);
+        if (remoteRepair && remoteHash && remoteHash !== lastSeenRepairHash && Date.now() - lastPushedAt > 1500) {
+          lastSeenRepairHash = remoteHash;
+          applyIncomingRepair(remoteRepair, Math.max(remoteTs, Date.now()), 'Bulut Bağlı');
           return true;
         }
         updateSyncBadge('online', 'Bulut Bağlı');
@@ -715,6 +737,12 @@
       updateSyncBadge('online', 'Bulut Bağlı');
       return true;
     }
+
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) {
+        pullFromRestCloud(repairState.roomCode, false);
+      }
+    });
 
     function startRestCloudPolling(roomCode) {
       if (cloudPollInterval) clearInterval(cloudPollInterval);
