@@ -301,7 +301,7 @@
     const DEFAULT_TIME_SLOTS = [
       "07:30 - 08:30",
       "08:30 - 09:30",
-      "09:30 - 10:45",
+      "09:45 - 10:45",
       "10:45 - 12:00",
       "13:00 - 14:00",
       "14:00 - 15:00",
@@ -620,29 +620,15 @@
       const serialized = JSON.stringify(payload);
       let okAny = false;
 
-      // 1. Gerçek Zamanlı Bulut Yayın Kanalı (POST body ile URL uzunluk sınırına takılmaz)
+      // 1. Gerçek Zamanlı Bulut Yayın Kanalı (Simple CORS POST - preflight engeline takılmaz)
       try {
         const topic = getNtfyTopic(slotName);
         const pubRes = await fetch(`${CLOUD_NTFY_BASE}/${topic}`, {
           method: 'POST',
-          headers: {
-            'Content-Type': 'text/plain;charset=UTF-8',
-            'Cache': 'yes'
-          },
+          headers: { 'Content-Type': 'text/plain' },
           body: serialized
         });
         if (pubRes.ok) okAny = true;
-      } catch (e) {}
-
-      // 2. Deterministik Key-Value Bulut Depolama (Yedek)
-      try {
-        const kvUrl = `${CLOUD_KV_BASE}/UpdateValue/${CLOUD_KV_APP_KEY}/${encodeURIComponent(slotName)}`;
-        const res = await fetch(kvUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
-          body: serialized
-        });
-        if (res.ok) okAny = true;
       } catch (e) {}
 
       return okAny;
@@ -671,10 +657,10 @@
       const slotName = getRoomSlotName(roomCode);
       let latestRemote = null;
 
-      // 1. Ntfy kalıcı mesaj kanalından en son yayını oku (since=24h)
+      // 1. Ntfy kalıcı mesaj kanalından en son yayını oku (since=all)
       try {
         const topic = getNtfyTopic(slotName);
-        const ntfyRes = await fetch(`${CLOUD_NTFY_BASE}/${topic}/json?poll=1&since=24h`, {
+        const ntfyRes = await fetch(`${CLOUD_NTFY_BASE}/${topic}/json?poll=1&since=all`, {
           method: 'GET',
           cache: 'no-store'
         });
@@ -707,24 +693,6 @@
           }
         }
       } catch (e) {}
-
-      // 2. Yedek: KeyValue bulut deposundan oku
-      if (!latestRemote) {
-        try {
-          const kvRes = await fetch(`${CLOUD_KV_BASE}/GetValue/${CLOUD_KV_APP_KEY}/${encodeURIComponent(slotName)}?t=${Date.now()}`, {
-            method: 'GET',
-            cache: 'no-store'
-          });
-          if (kvRes.ok) {
-            let rawText = await kvRes.text();
-            if (rawText) {
-              let parsed = JSON.parse(rawText);
-              if (typeof parsed === 'string') parsed = JSON.parse(parsed);
-              if (parsed && parsed.repair) latestRemote = parsed;
-            }
-          }
-        } catch (e) {}
-      }
 
       if (latestRemote) {
         const remoteRepair = latestRemote.repair;
