@@ -620,7 +620,7 @@
       const serialized = JSON.stringify(payload);
       let okAny = false;
 
-      // 1. Gerçek Zamanlı Bulut Yayın Kanalı (Simple CORS POST - preflight engeline takılmaz)
+      // 1. Gerçek Zamanlı Bulut Yayın Kanalı (Simple CORS POST)
       try {
         const topic = getNtfyTopic(slotName);
         const pubRes = await fetch(`${CLOUD_NTFY_BASE}/${topic}`, {
@@ -629,6 +629,16 @@
           body: serialized
         });
         if (pubRes.ok) okAny = true;
+      } catch (e) {}
+
+      // 2. Kalıcı Yedek Bulut (keyvalue.immanuel.co - küçük paketlerde URL uyumlu)
+      try {
+        if (serialized.length < 1800) {
+          const kvRes = await fetch(`${CLOUD_KV_BASE}/UpdateValue/${CLOUD_KV_APP_KEY}/${encodeURIComponent(slotName)}/${encodeURIComponent(serialized)}`, {
+            method: 'POST'
+          });
+          if (kvRes.ok) okAny = true;
+        }
       } catch (e) {}
 
       return okAny;
@@ -657,10 +667,10 @@
       const slotName = getRoomSlotName(roomCode);
       let latestRemote = null;
 
-      // 1. Ntfy kalıcı mesaj kanalından en son yayını oku (since=all)
+      // 1. Ntfy kalıcı mesaj kanalından en son yayını oku (since=12h)
       try {
         const topic = getNtfyTopic(slotName);
-        const ntfyRes = await fetch(`${CLOUD_NTFY_BASE}/${topic}/json?poll=1&since=all`, {
+        const ntfyRes = await fetch(`${CLOUD_NTFY_BASE}/${topic}/json?poll=1&since=12h`, {
           method: 'GET',
           cache: 'no-store'
         });
@@ -693,6 +703,26 @@
           }
         }
       } catch (e) {}
+
+      // 2. Yedek: keyvalue.immanuel.co üzerinden oku
+      if (!latestRemote) {
+        try {
+          const kvRes = await fetch(`${CLOUD_KV_BASE}/GetValue/${CLOUD_KV_APP_KEY}/${encodeURIComponent(slotName)}?t=${Date.now()}`, {
+            method: 'GET',
+            cache: 'no-store'
+          });
+          if (kvRes.ok) {
+            const rawText = await kvRes.text();
+            if (rawText) {
+              let parsed = JSON.parse(rawText);
+              if (typeof parsed === 'string') parsed = JSON.parse(parsed);
+              if (parsed && parsed.repair) {
+                latestRemote = parsed;
+              }
+            }
+          }
+        } catch (e) {}
+      }
 
       if (latestRemote) {
         const remoteRepair = latestRemote.repair;
