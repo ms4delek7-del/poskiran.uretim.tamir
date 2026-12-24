@@ -596,7 +596,7 @@
       const serialized = JSON.stringify(payload);
       let okAny = false;
 
-      // 1. Gerçek Zamanlı Bulut Yayın Kanalı (ntfy.sh - Simple CORS POST)
+      // 1. ntfy.sh Gerçek Zamanlı Yayın (Simple CORS POST - preflight yok)
       try {
         const topic = getNtfyTopic(slotName);
         const pubRes = await fetch(`${CLOUD_NTFY_BASE}/${topic}`, {
@@ -606,7 +606,7 @@
         if (pubRes.ok) okAny = true;
       } catch (e) {}
 
-      // 2. Kalıcı Yedek Bulut (keyvalue.immanuel.co - GET/POST uyumlu)
+      // 2. Kalıcı Yedek Bulut (keyvalue.immanuel.co - GET uyumlu)
       try {
         if (serialized.length < 1800) {
           const kvRes = await fetch(`${CLOUD_KV_BASE}/UpdateValue/${CLOUD_KV_APP_KEY}/${encodeURIComponent(slotName)}/${encodeURIComponent(serialized)}`, {
@@ -642,19 +642,21 @@
       }
       const slotName = getRoomSlotName(roomCode);
       let latestRemote = null;
+      let reachOk = false;
 
-      // 1. Ntfy kalıcı mesaj kanalından en son yayını oku (since=all)
+      // 1. ntfy.sh kanalından en son yayını oku
       try {
         const topic = getNtfyTopic(slotName);
         const ctrl = new AbortController();
         const tId = setTimeout(() => ctrl.abort(), 7000);
-        const ntfyRes = await fetch(`${CLOUD_NTFY_BASE}/${topic}/json?poll=1&since=all&_=${Date.now()}`, {
+        const ntfyRes = await fetch(`${CLOUD_NTFY_BASE}/${topic}/json?poll=1&since=24h&_=${Date.now()}`, {
           method: 'GET',
           cache: 'no-store',
           signal: ctrl.signal
         });
         clearTimeout(tId);
         if (ntfyRes.ok) {
+          reachOk = true;
           const lines = (await ntfyRes.text()).trim().split('\n');
           for (let i = lines.length - 1; i >= 0; i--) {
             if (!lines[i]) continue;
@@ -692,6 +694,7 @@
             cache: 'no-store'
           });
           if (kvRes.ok) {
+            reachOk = true;
             const rawText = await kvRes.text();
             if (rawText) {
               let parsed = JSON.parse(rawText);
@@ -707,21 +710,21 @@
       if (latestRemote) {
         const remoteRepair = latestRemote.repair;
         const remoteTs = Number(latestRemote.updatedAt) || 0;
-        const remoteHash = computeSimpleHash(remoteRepair);
-        if (remoteRepair && remoteHash && remoteHash !== lastSeenRepairHash && Date.now() - lastPushedAt > 1500) {
-          lastSeenRepairHash = remoteHash;
-          applyIncomingRepair(remoteRepair, Math.max(remoteTs, Date.now()), 'Bulut Bağlı');
+        if (remoteRepair && remoteTs > (Number(repairState.updatedAt) || 0) && Date.now() - lastPushedAt > 1500) {
+          applyIncomingRepair(remoteRepair, remoteTs, 'Bulut Bağlı');
           return true;
         }
-        updateSyncBadge('online', 'Bulut Bağlı');
-        updateLastSyncTimestamp();
-        return true;
       } else if (pushIfEmpty && (Number(repairState.updatedAt) || 0) > 0) {
         await pushRepairToCloud();
       }
 
-      updateSyncBadge('online', 'Bulut Bağlı');
-      return true;
+      if (reachOk) {
+        updateSyncBadge('online', 'Bulut Bağlı');
+        updateLastSyncTimestamp();
+      } else {
+        updateSyncBadge('offline', 'Buluta Ulaşılamıyor');
+      }
+      return reachOk;
     }
 
     document.addEventListener('visibilitychange', () => {
