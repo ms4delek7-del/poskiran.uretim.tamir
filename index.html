@@ -620,12 +620,12 @@
       const serialized = JSON.stringify(payload);
       let okAny = false;
 
-      // 1. Gerçek Zamanlı Bulut Yayın Kanalı (Simple CORS POST)
+      // 1. Gerçek Zamanlı Bulut Yayın Kanalı (Simple CORS POST, Cache başlığı olmadan)
       try {
         const topic = getNtfyTopic(slotName);
         const pubRes = await fetch(`${CLOUD_NTFY_BASE}/${topic}`, {
           method: 'POST',
-          headers: { 'Content-Type': 'text/plain' },
+          headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
           body: serialized
         });
         if (pubRes.ok) okAny = true;
@@ -667,13 +667,17 @@
       const slotName = getRoomSlotName(roomCode);
       let latestRemote = null;
 
-      // 1. Ntfy kalıcı mesaj kanalından en son yayını oku (since=12h)
+      // 1. Ntfy kalıcı mesaj kanalından en son yayını oku (since=all)
       try {
         const topic = getNtfyTopic(slotName);
-        const ntfyRes = await fetch(`${CLOUD_NTFY_BASE}/${topic}/json?poll=1&since=12h`, {
+        const ctrl = new AbortController();
+        const tId = setTimeout(() => ctrl.abort(), 6000);
+        const ntfyRes = await fetch(`${CLOUD_NTFY_BASE}/${topic}/json?poll=1&since=all`, {
           method: 'GET',
-          cache: 'no-store'
+          cache: 'no-store',
+          signal: ctrl.signal
         });
+        clearTimeout(tId);
         if (ntfyRes.ok) {
           const lines = (await ntfyRes.text()).trim().split('\n');
           for (let i = lines.length - 1; i >= 0; i--) {
