@@ -328,7 +328,7 @@
     const CLOUD_KV_BASE = 'https://keyvalue.immanuel.co/api/KeyVal';
     const CLOUD_KV_APP_KEY = 'poskiran2026konfeksiyon';
     const CLOUD_NTFY_BASE = 'https://ntfy.sh';
-
+    const CLOUD_TEXTDB_BASE = 'https://textdb.dev/api/data';
     // Sessiz PWA Manifest & Service Worker Kaydı (Ekranda buton olmadan tarayıcı kurulumunu destekler)
     (function registerSilentPWA() {
       try {
@@ -596,7 +596,17 @@
       const serialized = JSON.stringify(payload);
       let okAny = false;
 
-      // 1. ntfy.sh Gerçek Zamanlı Yayın (Simple CORS POST - preflight yok)
+      // 1. Kalıcı ve boyut sınırı olmayan textdb.dev (Simple CORS POST)
+      try {
+        const tdbRes = await fetch(`${CLOUD_TEXTDB_BASE}/poskiran_konf_${slotName.toLowerCase()}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain' },
+          body: serialized
+        });
+        if (tdbRes.ok) okAny = true;
+      } catch (e) {}
+
+      // 2. ntfy.sh Gerçek Zamanlı Yayın (Simple CORS POST - preflight yok)
       try {
         const topic = getNtfyTopic(slotName);
         const pubRes = await fetch(`${CLOUD_NTFY_BASE}/${topic}`, {
@@ -606,7 +616,7 @@
         if (pubRes.ok) okAny = true;
       } catch (e) {}
 
-      // 2. Kalıcı Yedek Bulut (keyvalue.immanuel.co - GET uyumlu)
+      // 3. Kalıcı Yedek Bulut (keyvalue.immanuel.co - GET uyumlu)
       try {
         if (serialized.length < 1800) {
           const kvRes = await fetch(`${CLOUD_KV_BASE}/UpdateValue/${CLOUD_KV_APP_KEY}/${encodeURIComponent(slotName)}/${encodeURIComponent(serialized)}`, {
@@ -644,49 +654,73 @@
       let latestRemote = null;
       let reachOk = false;
 
-      // 1. ntfy.sh kanalından en son yayını oku
+      // 1. Öncelikli: textdb.dev üzerinden kalıcı veriyi oku
       try {
-        const topic = getNtfyTopic(slotName);
         const ctrl = new AbortController();
-        const tId = setTimeout(() => ctrl.abort(), 7000);
-        const ntfyRes = await fetch(`${CLOUD_NTFY_BASE}/${topic}/json?poll=1&since=24h&_=${Date.now()}`, {
+        const tId = setTimeout(() => ctrl.abort(), 6000);
+        const tdbRes = await fetch(`${CLOUD_TEXTDB_BASE}/poskiran_konf_${slotName.toLowerCase()}?_=${Date.now()}`, {
           method: 'GET',
           cache: 'no-store',
           signal: ctrl.signal
         });
         clearTimeout(tId);
-        if (ntfyRes.ok) {
+        if (tdbRes.ok) {
           reachOk = true;
-          const lines = (await ntfyRes.text()).trim().split('\n');
-          for (let i = lines.length - 1; i >= 0; i--) {
-            if (!lines[i]) continue;
-            try {
-              const ev = JSON.parse(lines[i]);
-              if (ev.event === 'message') {
-                if (ev.message && ev.message.trim().startsWith('{')) {
-                  const msgData = JSON.parse(ev.message);
-                  if (msgData && msgData.repair) {
-                    latestRemote = msgData;
-                    break;
-                  }
-                }
-                if (ev.attachment && ev.attachment.url) {
-                  const attRes = await fetch(ev.attachment.url, { cache: 'no-store' });
-                  if (attRes.ok) {
-                    const attData = await attRes.json();
-                    if (attData && attData.repair) {
-                      latestRemote = attData;
-                      break;
-                    }
-                  }
-                }
-              }
-            } catch (err) {}
+          const rawText = (await tdbRes.text()).trim();
+          if (rawText && rawText.startsWith('{')) {
+            const parsed = JSON.parse(rawText);
+            if (parsed && parsed.repair) {
+              latestRemote = parsed;
+            }
           }
         }
       } catch (e) {}
 
-      // 2. Yedek: keyvalue.immanuel.co üzerinden oku
+      // 2. ntfy.sh kanalından en son yayını oku
+      if (!latestRemote) {
+        try {
+          const topic = getNtfyTopic(slotName);
+          const ctrl = new AbortController();
+          const tId = setTimeout(() => ctrl.abort(), 7000);
+          const ntfyRes = await fetch(`${CLOUD_NTFY_BASE}/${topic}/json?poll=1&since=24h&_=${Date.now()}`, {
+            method: 'GET',
+            cache: 'no-store',
+            signal: ctrl.signal
+          });
+          clearTimeout(tId);
+          if (ntfyRes.ok) {
+            reachOk = true;
+            const lines = (await ntfyRes.text()).trim().split('\n');
+            for (let i = lines.length - 1; i >= 0; i--) {
+              if (!lines[i]) continue;
+              try {
+                const ev = JSON.parse(lines[i]);
+                if (ev.event === 'message') {
+                  if (ev.message && ev.message.trim().startsWith('{')) {
+                    const msgData = JSON.parse(ev.message);
+                    if (msgData && msgData.repair) {
+                      latestRemote = msgData;
+                      break;
+                    }
+                  }
+                  if (ev.attachment && ev.attachment.url) {
+                    const attRes = await fetch(ev.attachment.url, { cache: 'no-store' });
+                    if (attRes.ok) {
+                      const attData = await attRes.json();
+                      if (attData && attData.repair) {
+                        latestRemote = attData;
+                        break;
+                      }
+                    }
+                  }
+                }
+              } catch (err) {}
+            }
+          }
+        } catch (e) {}
+      }
+
+      // 3. Yedek: keyvalue.immanuel.co üzerinden oku
       if (!latestRemote) {
         try {
           const kvRes = await fetch(`${CLOUD_KV_BASE}/GetValue/${CLOUD_KV_APP_KEY}/${encodeURIComponent(slotName)}?t=${Date.now()}`, {
