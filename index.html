@@ -596,22 +596,22 @@
       const serialized = JSON.stringify(payload);
       let okAny = false;
 
-      // 1. Gerçek Zamanlı Bulut Yayın Kanalı (Simple CORS POST, Cache başlığı olmadan)
+      // 1. Gerçek Zamanlı Bulut Yayın Kanalı (ntfy.sh - Simple CORS POST)
       try {
         const topic = getNtfyTopic(slotName);
         const pubRes = await fetch(`${CLOUD_NTFY_BASE}/${topic}`, {
           method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
           body: serialized
         });
         if (pubRes.ok) okAny = true;
       } catch (e) {}
 
-      // 2. Kalıcı Yedek Bulut (keyvalue.immanuel.co - küçük paketlerde URL uyumlu)
+      // 2. Kalıcı Yedek Bulut (keyvalue.immanuel.co - GET/POST uyumlu)
       try {
         if (serialized.length < 1800) {
           const kvRes = await fetch(`${CLOUD_KV_BASE}/UpdateValue/${CLOUD_KV_APP_KEY}/${encodeURIComponent(slotName)}/${encodeURIComponent(serialized)}`, {
-            method: 'POST'
+            method: 'GET',
+            cache: 'no-store'
           });
           if (kvRes.ok) okAny = true;
         }
@@ -643,12 +643,12 @@
       const slotName = getRoomSlotName(roomCode);
       let latestRemote = null;
 
-      // 1. Ntfy kalıcı mesaj kanalından en son yayını oku (since=12h)
+      // 1. Ntfy kalıcı mesaj kanalından en son yayını oku (since=all)
       try {
         const topic = getNtfyTopic(slotName);
         const ctrl = new AbortController();
         const tId = setTimeout(() => ctrl.abort(), 7000);
-        const ntfyRes = await fetch(`${CLOUD_NTFY_BASE}/${topic}/json?poll=1&since=12h&_=${Date.now()}`, {
+        const ntfyRes = await fetch(`${CLOUD_NTFY_BASE}/${topic}/json?poll=1&since=all&_=${Date.now()}`, {
           method: 'GET',
           cache: 'no-store',
           signal: ctrl.signal
