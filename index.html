@@ -42,9 +42,9 @@
       -moz-appearance: textfield;
     }
     .grid-input:focus {
-      outline: 2px solid #2563eb;
+      outline: 2px solid #ea580c;
       outline-offset: -2px;
-      background-color: #eff6ff;
+      background-color: #fff7ed;
     }
     .grid-input-green:focus {
       outline: 2px solid #15803d;
@@ -58,14 +58,32 @@
       line-height: 1.15;
     }
     .header-edit-input:focus {
-      outline: 2px solid #15803d;
+      outline: 2px solid #ea580c;
       outline-offset: -2px;
-      background-color: #dcfce7;
+      background-color: #ffedd5;
     }
     .header-edit-input-green:focus {
       outline: 2px solid #ffffff;
       outline-offset: -2px;
-      background-color: #15803d;
+      background-color: rgba(255, 255, 255, 0.16);
+    }
+    @keyframes yellowOrangeFlow {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+    .header-yellow-orange-animated {
+      background: linear-gradient(270deg, #eab308, #f59e0b, #f97316, #ea580c, #eab308);
+      background-size: 300% 300%;
+      animation: yellowOrangeFlow 6s ease infinite;
+    }
+    .text-yellow-orange-animated {
+      background: linear-gradient(270deg, #ca8a04, #ea580c, #f59e0b, #c2410c, #ca8a04);
+      background-size: 300% 300%;
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      animation: yellowOrangeFlow 4s ease infinite;
     }
     /* Kaydırma Çubuğu */
     .custom-scroll::-webkit-scrollbar {
@@ -92,25 +110,25 @@
     }
   </style>
 </head>
-<body class="min-h-screen flex flex-col">
+<body class="min-h-screen flex flex-col bg-orange-50/40">
 
-  <!-- KOMPAKT ÜST ARAÇ ÇUBUĞU (BAŞLIK BANNERI YOK, PWA EKLEME BUTONU YOK) -->
-  <div class="bg-slate-900 text-white shadow-md border-b border-slate-800 sticky top-0 z-30">
+  <!-- KOMPAKT ÜST ARAÇ ÇUBUĞU (SARI - TURUNCU HAREKETLİ TEMA) -->
+  <div class="header-yellow-orange-animated text-white shadow-md border-b border-orange-600/60 sticky top-0 z-30">
     <div class="max-w-[1920px] mx-auto px-2.5 sm:px-5 py-2 flex flex-wrap items-center justify-between gap-2">
       
       <!-- Sol: Marka Rozeti & Senkronizasyon Durumu -->
       <div class="flex flex-wrap items-center gap-2">
-        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-xs font-black tracking-wide text-slate-100">
-          <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-black/25 border border-white/25 text-xs font-black tracking-wide text-white shadow-xs">
+          <span class="w-2 h-2 rounded-full bg-yellow-200 animate-pulse"></span>
           <span>POSKIRAN KONFEKSİYON • TAMİR TAB.</span>
         </span>
 
-        <span id="syncStatusBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-amber-300 text-xs font-bold">
-          <span id="syncDot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+        <span id="syncStatusBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-black/25 border border-white/20 text-amber-100 text-xs font-bold">
+          <span id="syncDot" class="w-2 h-2 rounded-full bg-amber-300 animate-pulse"></span>
           <span id="syncStatusText">Bağlanıyor...</span>
         </span>
 
-        <span id="lastSyncTimeText" class="text-[11px] font-mono-num text-slate-400 hidden xl:inline">
+        <span id="lastSyncTimeText" class="text-[11px] font-mono-num text-white/90 hidden xl:inline">
           Son: --:--:--
         </span>
       </div>
@@ -118,36 +136,36 @@
       <!-- Orta & Sağ: Bölüm Ekle/Sil, Ölçeklendirme, Dışa Aktarma & Senkron -->
       <div class="flex flex-wrap items-center gap-1.5">
         <!-- + Bölüm Ekle & - Bölüm Sil -->
-        <button type="button" onclick="addDepartmentColumn()" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 border border-slate-600 text-white text-xs font-bold transition cursor-pointer" title="Yeni Tamir Bölümü Sütunu Ekle">
-          <i data-lucide="plus" class="w-3.5 h-3.5 text-emerald-400"></i>
+        <button type="button" onclick="addDepartmentColumn()" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-black/20 hover:bg-black/30 border border-white/25 text-white text-xs font-bold transition cursor-pointer" title="Yeni Tamir Bölümü Sütunu Ekle">
+          <i data-lucide="plus" class="w-3.5 h-3.5 text-yellow-200"></i>
           <span>Bölüm Ekle</span>
         </button>
 
-        <button type="button" onclick="openDeleteColumnModal()" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 border border-slate-600 text-white text-xs font-bold transition cursor-pointer" title="Bölüm Sütunu Sil">
-          <i data-lucide="minus" class="w-3.5 h-3.5 text-red-400"></i>
+        <button type="button" onclick="openDeleteColumnModal()" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-black/20 hover:bg-black/30 border border-white/25 text-white text-xs font-bold transition cursor-pointer" title="Bölüm Sütunu Sil">
+          <i data-lucide="minus" class="w-3.5 h-3.5 text-red-200"></i>
           <span>Bölüm Sil</span>
         </button>
 
         <!-- Sayfa En-Boy Oranı / Ölçeklendirme Kontrolü -->
-        <div class="flex items-center bg-slate-800 border border-slate-700 rounded-lg p-0.5 text-xs" title="Sayfa En-Boy Oranı ve Görünüm Ölçeği">
-          <button type="button" onclick="adjustZoom(-0.1)" class="px-2 py-1 hover:bg-slate-700 rounded text-slate-200 font-black transition cursor-pointer" title="Küçült (-)">
+        <div class="flex items-center bg-black/25 border border-white/20 rounded-lg p-0.5 text-xs" title="Sayfa En-Boy Oranı ve Görünüm Ölçeği">
+          <button type="button" onclick="adjustZoom(-0.1)" class="px-2 py-1 hover:bg-white/20 rounded text-white font-black transition cursor-pointer" title="Küçült (-)">
             -
           </button>
-          <span id="zoomLevelLabel" class="px-2 font-mono-num font-bold text-sky-300 min-w-[46px] text-center">
+          <span id="zoomLevelLabel" class="px-2 font-mono-num font-bold text-yellow-100 min-w-[46px] text-center">
             100%
           </span>
-          <button type="button" onclick="adjustZoom(0.1)" class="px-2 py-1 hover:bg-slate-700 rounded text-slate-200 font-black transition cursor-pointer" title="Büyüt (+)">
+          <button type="button" onclick="adjustZoom(0.1)" class="px-2 py-1 hover:bg-white/20 rounded text-white font-black transition cursor-pointer" title="Büyüt (+)">
             +
           </button>
-          <button type="button" onclick="fitToScreenWidth()" class="ml-0.5 px-2 py-1 bg-sky-600 hover:bg-sky-500 text-white rounded text-[11px] font-bold transition cursor-pointer flex items-center gap-1" title="Tabloyu Ekran Genişliğine Sığdır">
-            <i data-lucide="maximize-2" class="w-3 h-3"></i>
+          <button type="button" onclick="fitToScreenWidth()" class="ml-0.5 px-2 py-1 bg-slate-900 hover:bg-slate-800 text-white rounded text-[11px] font-bold transition cursor-pointer flex items-center gap-1" title="Tabloyu Ekran Genişliğine Sığdır">
+            <i data-lucide="maximize-2" class="w-3 h-3 text-amber-300"></i>
             <span>Ekrana Sığdır</span>
           </button>
         </div>
 
         <!-- PNG, PDF, Excel ve Sıfırla -->
-        <button type="button" onclick="exportRepairPNG()" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white text-xs font-bold transition cursor-pointer" title="PNG Görsel İndir">
-          <i data-lucide="image" class="w-3.5 h-3.5 text-sky-400"></i>
+        <button type="button" onclick="exportRepairPNG()" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-white/15 text-white text-xs font-bold transition cursor-pointer" title="PNG Görsel İndir">
+          <i data-lucide="image" class="w-3.5 h-3.5 text-amber-300"></i>
           <span>PNG İndir</span>
         </button>
 
@@ -161,23 +179,23 @@
           <span>Excel İndir</span>
         </button>
 
-        <button type="button" onclick="openResetConfirmModal()" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-300 text-xs font-bold transition cursor-pointer" title="Tüm Satırları Temizle">
+        <button type="button" onclick="openResetConfirmModal()" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-black/25 hover:bg-black/35 border border-white/25 text-yellow-100 text-xs font-bold transition cursor-pointer" title="Tüm Satırları Temizle">
           <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
           <span>Tabloyu Sıfırla</span>
         </button>
 
         <!-- Senkron Oda Kodu ve Şimdi Eşitle -->
-        <div class="flex items-center bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-xs">
-          <span class="text-slate-400 mr-1 hidden xl:inline">Senkron:</span>
+        <div class="flex items-center bg-black/25 border border-white/20 rounded-lg px-2 py-1 text-xs">
+          <span class="text-white/85 mr-1 hidden xl:inline">Senkron:</span>
           <input id="roomCodeInput" type="text" value="POSKIRAN-ANA" maxlength="24"
-            class="bg-transparent font-mono-num font-bold text-emerald-400 w-24 sm:w-28 focus:outline-none uppercase"
+            class="bg-transparent font-mono-num font-bold text-white w-24 sm:w-28 focus:outline-none uppercase"
             title="ANLIK TAKİP uygulamasıyla aynı senkron kodunu girin" />
-          <button type="button" onclick="applyRoomCode()" class="ml-1 px-2 py-0.5 bg-slate-700 hover:bg-slate-600 text-white rounded text-[11px] font-bold transition cursor-pointer">
+          <button type="button" onclick="applyRoomCode()" class="ml-1 px-2 py-0.5 bg-white/20 hover:bg-white/30 text-white rounded text-[11px] font-bold transition cursor-pointer">
             Bağla
           </button>
         </div>
-        <button type="button" onclick="forceSyncNow()" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white text-xs font-bold transition cursor-pointer" title="Verileri Bulutla Şimdi Eşitle">
-          <i data-lucide="refresh-cw" id="syncSpinIcon" class="w-3.5 h-3.5"></i>
+        <button type="button" onclick="forceSyncNow()" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 active:scale-95 text-white text-xs font-bold transition cursor-pointer" title="Verileri Bulutla Şimdi Eşitle">
+          <i data-lucide="refresh-cw" id="syncSpinIcon" class="w-3.5 h-3.5 text-amber-400"></i>
           <span class="hidden sm:inline">Eşitle</span>
         </button>
       </div>
@@ -193,29 +211,29 @@
       <div id="scaleInnerWrapper" style="transform-origin: top left; transition: transform 0.15s ease;">
 
         <!-- DIŞA AKTARILACAK ANA TAMİR TABLOSU ALANI (PNG / PDF ÇIKTISI BURAYI ALIR) -->
-        <div id="exportCaptureArea" class="bg-white rounded-xl shadow-md border-2 border-slate-500 overflow-hidden">
+        <div id="exportCaptureArea" class="bg-white rounded-xl shadow-md border-2 border-orange-400 overflow-hidden">
 
           <!-- ÜST META BİLGİ ŞERİDİ: MODEL / RENK VE TARİH -->
-          <div class="border-b-2 border-slate-800 bg-slate-100 p-2.5 grid grid-cols-1 md:grid-cols-2 gap-2.5">
+          <div class="border-b-2 border-orange-500 bg-gradient-to-r from-amber-50 via-yellow-50 to-orange-50 p-2.5 grid grid-cols-1 md:grid-cols-2 gap-2.5">
             <!-- MODEL / RENK -->
-            <div class="flex items-stretch border-2 border-slate-400 bg-white rounded-lg overflow-hidden">
-              <label for="modelColorInput" class="px-3.5 py-1.5 bg-slate-200 font-black text-xs sm:text-sm text-slate-900 border-r-2 border-slate-400 flex items-center shrink-0">
+            <div class="flex items-stretch border-2 border-amber-400 bg-white rounded-lg overflow-hidden shadow-xs">
+              <label for="modelColorInput" class="px-3.5 py-1.5 bg-gradient-to-r from-amber-400 to-orange-400 font-black text-xs sm:text-sm text-white border-r-2 border-amber-500 flex items-center shrink-0">
                 MODEL / RENK
               </label>
               <input id="modelColorInput" type="text" value="SUMMER SOY BROWN"
                 oninput="updateMetaField('modelColor', this.value)"
-                class="w-full px-3.5 py-1.5 font-black text-sm sm:text-base text-[#00B0F0] uppercase tracking-wide focus:outline-none focus:bg-sky-50"
+                class="w-full px-3.5 py-1.5 font-black text-sm sm:text-base text-orange-600 uppercase tracking-wide focus:outline-none focus:bg-amber-50"
                 placeholder="Model ve Renk Giriniz..." />
             </div>
 
             <!-- TARİH -->
-            <div class="flex items-stretch border-2 border-slate-400 bg-white rounded-lg overflow-hidden">
-              <label for="repairDateInput" class="px-3.5 py-1.5 bg-slate-200 font-black text-xs sm:text-sm text-slate-900 border-r-2 border-slate-400 flex items-center shrink-0">
+            <div class="flex items-stretch border-2 border-amber-400 bg-white rounded-lg overflow-hidden shadow-xs">
+              <label for="repairDateInput" class="px-3.5 py-1.5 bg-gradient-to-r from-orange-400 to-amber-500 font-black text-xs sm:text-sm text-white border-r-2 border-orange-500 flex items-center shrink-0">
                 TARİH
               </label>
               <input id="repairDateInput" type="text" value=""
                 oninput="updateMetaField('dateStr', this.value)"
-                class="w-full px-3.5 py-1.5 font-black font-mono-num text-sm sm:text-base text-[#dc2626] focus:outline-none focus:bg-red-50"
+                class="w-full px-3.5 py-1.5 font-black font-mono-num text-sm sm:text-base text-orange-700 focus:outline-none focus:bg-orange-50"
                 placeholder="GG.AA.YYYY" />
             </div>
           </div>
@@ -251,12 +269,12 @@
   <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
   <!-- DESIGNER FOOTER -->
-  <footer class="mt-auto py-5 px-4 border-t border-slate-200 bg-white/60">
+  <footer class="mt-auto py-4 px-4 border-t-2 border-amber-300/80 bg-gradient-to-r from-amber-50 via-yellow-50 to-orange-50">
     <div class="max-w-[1920px] mx-auto flex items-center justify-center">
-      <div class="flex items-center gap-2 text-[11px] uppercase tracking-[0.2em] text-slate-400">
+      <div class="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-white/80 border border-amber-300 shadow-xs text-[11px] uppercase tracking-[0.2em] text-amber-800/80">
         <span>Designed By</span>
-        <span class="w-4 h-px bg-slate-300"></span>
-        <span class="font-extrabold text-slate-700 tracking-[0.14em]">Mehmet Salih DELEK</span>
+        <span class="w-4 h-px bg-orange-400"></span>
+        <span class="font-black text-yellow-orange-animated tracking-[0.14em]">Mehmet Salih DELEK</span>
       </div>
     </div>
   </footer>
@@ -357,15 +375,15 @@
     // Sessiz PWA Manifest & Service Worker Kaydı (Ekranda buton olmadan tarayıcı kurulumunu destekler)
     (function registerSilentPWA() {
       try {
-        const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="96" fill="#0f172a"/><path d="M352 144a88 88 0 0 0-118 82L128 332a28 28 0 0 0 40 40l106-106a88 88 0 0 0 82-118l-48 48-36-36 48-48z" fill="#fbbf24"/></svg>`;
+        const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#eab308"/><stop offset="50%" stop-color="#f59e0b"/><stop offset="100%" stop-color="#ea580c"/></linearGradient></defs><rect width="512" height="512" rx="96" fill="url(#bg)"/><g fill="none" stroke="#ffffff" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"><circle cx="152" cy="176" r="46"/><circle cx="152" cy="336" r="46"/><line x1="186" y1="208" x2="352" y2="348"/><line x1="186" y1="304" x2="352" y2="164"/></g><g fill="none" stroke="#18181b" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"><line x1="396" y1="108" x2="292" y2="396"/><ellipse cx="390" cy="126" rx="10" ry="20" transform="rotate(20 390 126)" fill="#ffffff"/></g><path d="M398 118 C462 104, 466 208, 396 232 C340 250, 358 342, 422 368" fill="none" stroke="#fef3c7" stroke-width="14" stroke-linecap="round"/></svg>`;
         const iconUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(iconSvg);
         const manifest = {
           name: 'POSKIRAN KONFEKSİYON — TAMİR TAB.',
           short_name: 'POSKIRAN Tamir',
           start_url: window.location.href,
           display: 'standalone',
-          background_color: '#0f172a',
-          theme_color: '#0f172a',
+          background_color: '#f59e0b',
+          theme_color: '#ea580c',
           icons: [{ src: iconUrl, sizes: '512x512', type: 'image/svg+xml', purpose: 'any maskable' }]
         };
         const manifestLink = document.getElementById('pwaManifestLink');
@@ -953,7 +971,7 @@
       if (!headerRow) return;
 
       const defectHeadersHtml = repairState.headers.map((title, idx) => `
-        <th class="p-0 bg-[#f0fdf4] border-r border-[#86efac] min-w-[96px] align-middle relative group">
+        <th class="p-0 bg-[#fffbeb] border-r border-[#fcd34d] min-w-[96px] align-middle relative group">
           <div class="flex flex-col h-14 justify-center relative">
             ${repairState.headers.length > 1 ? `
               <button type="button"
@@ -968,24 +986,24 @@
               aria-label="Bölüm Başlığı ${idx + 1}"
               oninput="handleHeaderEdit(${idx}, this.value)"
               onblur="this.value = this.value.toUpperCase()"
-              class="header-edit-input w-full px-1.5 py-1 bg-transparent text-center font-black text-[11px] sm:text-xs text-[#14532d] uppercase tracking-tight block cursor-text"
+              class="header-edit-input w-full px-1.5 py-1 bg-transparent text-center font-black text-[11px] sm:text-xs text-[#9a3412] uppercase tracking-tight block cursor-text"
               placeholder="BÖLÜM ${idx + 1}">${escapeHtml(title)}</textarea>
           </div>
         </th>
       `).join('');
 
       headerRow.innerHTML = `
-        <!-- DÜZENLENEBİLİR SAAT BAŞLIĞI (YEŞİL TEMA) -->
-        <th class="sticky-time-col p-0 bg-[#15803d] border-r border-[#166534] min-w-[116px] align-middle">
+        <!-- DÜZENLENEBİLİR SAAT BAŞLIĞI (SİYAH TEMA) -->
+        <th class="sticky-time-col p-0 bg-[#18181b] border-r border-[#09090b] min-w-[116px] align-middle">
           <input type="text"
             aria-label="Saat Sütun Başlığı"
             value="${escapeHtml(repairState.timeHeader)}"
             oninput="handleSpecialHeaderEdit('timeHeader', this.value)"
             onblur="this.value = this.value.toUpperCase()"
-            class="header-edit-input header-edit-input-green w-full h-14 px-2 bg-transparent text-center font-black text-[11px] sm:text-xs text-white uppercase cursor-text" />
+            class="header-edit-input header-edit-input-green w-full h-14 px-2 bg-transparent text-center font-black text-[11px] sm:text-xs text-[#fef3c7] uppercase cursor-text" />
         </th>
 
-        <!-- DİNAMİK TAMİR BÖLÜMÜ BAŞLIKLARI (YEŞİL & BEYAZ TEMA) -->
+        <!-- DİNAMİK TAMİR BÖLÜMÜ BAŞLIKLARI (SARI & TURUNCU TEMA) -->
         ${defectHeadersHtml}
 
         <!-- SAATLİK TAMİR TOPLAM (KIRMIZI) -->
@@ -1021,33 +1039,33 @@
         const defectInputsHtml = Array.from({ length: colCount }, (_, cIdx) => {
           const val = Number(row.defects[cIdx]) || 0;
           return `
-            <td class="p-0 border-r border-[#bbf7d0] bg-white">
+            <td class="p-0 border-r border-[#fde68a] bg-white">
               <input type="number" inputmode="numeric" min="0"
                 data-row="${rIdx}" data-col="${cIdx}"
                 value="${val === 0 ? '' : val}" placeholder="0"
                 oninput="handleDefectInput(${rIdx}, ${cIdx}, this.value)"
                 onkeydown="handleCellKeydown(event, ${rIdx}, ${cIdx})"
-                class="grid-input w-full h-11 text-center font-mono-num font-bold text-slate-900 bg-transparent placeholder:text-slate-300" />
+                class="grid-input w-full h-12 text-center font-mono-num font-bold text-base sm:text-lg text-slate-900 bg-transparent placeholder:text-slate-300" />
             </td>
           `;
         }).join('');
 
         return `
-          <tr id="repair-row-${rIdx}" class="hover:bg-emerald-50/40 transition-colors">
-            <!-- DÜZENLENEBİLİR SAAT DİLİMİ HÜCRESİ (YEŞİL & BEYAZ TEMA) -->
-            <td class="sticky-time-col p-0 bg-[#dcfce7] border-r border-[#86efac]">
+          <tr id="repair-row-${rIdx}" class="hover:bg-amber-50/60 transition-colors">
+            <!-- DÜZENLENEBİLİR SAAT DİLİMİ HÜCRESİ (SİYAH & KREM TEMA) -->
+            <td class="sticky-time-col p-0 bg-[#fef3c7] border-r border-[#27272a]">
               <input type="text"
                 aria-label="Saat Dilimi ${rIdx + 1}"
                 value="${escapeHtml(row.timeLabel)}"
                 oninput="handleTimeLabelEdit(${rIdx}, this.value)"
-                class="header-edit-input w-full h-11 px-2 bg-transparent text-center font-mono-num font-black text-xs sm:text-sm text-[#14532d]" />
+                class="header-edit-input w-full h-12 px-2 bg-transparent text-center font-mono-num font-black text-xs sm:text-sm text-[#18181b]" />
             </td>
 
             <!-- Dinamik Tamir Türü Hücreleri -->
             ${defectInputsHtml}
 
             <!-- SAATLİK TAMİR TOPLAM -->
-            <td id="row-repair-sum-${rIdx}" class="px-2 py-2 border-r border-slate-400 font-black text-[#dc2626] bg-red-50/60 text-sm">
+            <td id="row-repair-sum-${rIdx}" class="px-2 py-2 border-r border-slate-400 font-black text-[#dc2626] bg-red-50/60 text-base sm:text-lg">
               ${stats.rowRepairTotal}
             </td>
 
@@ -1058,7 +1076,7 @@
                 value="${row.goodTotal === 0 ? '' : row.goodTotal}" placeholder="0"
                 oninput="handleGoodTotalInput(${rIdx}, this.value)"
                 onkeydown="handleCellKeydown(event, ${rIdx}, ${colCount})"
-                class="grid-input-green w-full h-11 text-center font-mono-num font-extrabold text-[#14532d] bg-transparent placeholder:text-emerald-600/45" />
+                class="grid-input-green w-full h-12 text-center font-mono-num font-extrabold text-base sm:text-lg text-[#14532d] bg-transparent placeholder:text-emerald-700/45" />
             </td>
 
             <!-- TAMİR % (#FFC7CE dolgu, #9C0006 yazı) -->
@@ -1089,7 +1107,7 @@
 
       tfoot.innerHTML = `
         <tr class="text-xs sm:text-sm font-black">
-          <td class="sticky-time-col px-2.5 py-3 bg-[#dc2626] text-white border-r border-white/30">TOPLAM</td>
+          <td class="sticky-time-col px-2.5 py-3 bg-[#18181b] text-[#fef3c7] border-r border-white/30">TOPLAM</td>
           ${footColCells}
           <td id="footGrandRepair" class="px-2 py-3 bg-[#dc2626] text-white border-r border-white/30 text-sm sm:text-base">${totals.grandRepair}</td>
           <td id="footGrandGood" class="px-2 py-3 bg-[#16a34a] text-white border-r border-[#15803d] text-sm sm:text-base">${totals.grandGood}</td>
