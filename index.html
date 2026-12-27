@@ -13,6 +13,20 @@
 
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet">
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- PNG, PDF ve Excel (XLSX) Dışa Aktarım Kütüphaneleri -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
   <style>
     .font-mono-num {
       font-family: 'JetBrains Mono', monospace;
@@ -84,7 +98,7 @@
   <div class="bg-slate-900 text-white shadow-md border-b border-slate-800 sticky top-0 z-30">
     <div class="max-w-[1920px] mx-auto px-2.5 sm:px-5 py-2 flex flex-wrap items-center justify-between gap-2">
       
-      <!-- Sol: Marka Rozeti, Senkronizasyon Durumu, Oda Kodu & Şimdi Eşitle -->
+      <!-- Sol: Marka Rozeti & Senkronizasyon Durumu -->
       <div class="flex flex-wrap items-center gap-2">
         <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-xs font-black tracking-wide text-slate-100">
           <span class="w-2 h-2 rounded-full bg-amber-400"></span>
@@ -96,27 +110,12 @@
           <span id="syncStatusText">Bağlanıyor...</span>
         </span>
 
-        <div class="flex items-center bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-xs">
-          <span class="text-slate-400 mr-1 hidden sm:inline">Senkron Kodu:</span>
-          <input id="roomCodeInput" type="text" value="POSKIRAN-ANA" maxlength="24"
-            class="bg-transparent font-mono-num font-bold text-emerald-400 w-28 sm:w-32 focus:outline-none uppercase"
-            title="ANLIK TAKİP uygulamasıyla aynı senkron kodunu girin" />
-          <button type="button" onclick="applyRoomCode()" class="ml-1 px-2 py-0.5 bg-slate-700 hover:bg-slate-600 text-white rounded text-[11px] font-bold transition cursor-pointer">
-            Bağla
-          </button>
-        </div>
-
-        <button type="button" onclick="forceSyncNow()" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/40 text-emerald-300 text-xs font-bold transition cursor-pointer" title="Verileri Bulutla Şimdi Eşitle">
-          <i data-lucide="refresh-cw" id="syncSpinIcon" class="w-3.5 h-3.5"></i>
-          <span>Şimdi Eşitle</span>
-        </button>
-
         <span id="lastSyncTimeText" class="text-[11px] font-mono-num text-slate-400 hidden xl:inline">
           Son: --:--:--
         </span>
       </div>
 
-      <!-- Orta & Sağ: Bölüm Ekle/Sil, Ölçeklendirme ve Dışa Aktarma -->
+      <!-- Orta & Sağ: Bölüm Ekle/Sil, Ölçeklendirme, Dışa Aktarma & Senkron -->
       <div class="flex flex-wrap items-center gap-1.5">
         <!-- + Bölüm Ekle & - Bölüm Sil -->
         <button type="button" onclick="addDepartmentColumn()" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 border border-slate-600 text-white text-xs font-bold transition cursor-pointer" title="Yeni Tamir Bölümü Sütunu Ekle">
@@ -165,6 +164,21 @@
         <button type="button" onclick="openResetConfirmModal()" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-300 text-xs font-bold transition cursor-pointer" title="Tüm Satırları Temizle">
           <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
           <span>Tabloyu Sıfırla</span>
+        </button>
+
+        <!-- Senkron Oda Kodu ve Şimdi Eşitle -->
+        <div class="flex items-center bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-xs">
+          <span class="text-slate-400 mr-1 hidden xl:inline">Senkron:</span>
+          <input id="roomCodeInput" type="text" value="POSKIRAN-ANA" maxlength="24"
+            class="bg-transparent font-mono-num font-bold text-emerald-400 w-24 sm:w-28 focus:outline-none uppercase"
+            title="ANLIK TAKİP uygulamasıyla aynı senkron kodunu girin" />
+          <button type="button" onclick="applyRoomCode()" class="ml-1 px-2 py-0.5 bg-slate-700 hover:bg-slate-600 text-white rounded text-[11px] font-bold transition cursor-pointer">
+            Bağla
+          </button>
+        </div>
+        <button type="button" onclick="forceSyncNow()" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white text-xs font-bold transition cursor-pointer" title="Verileri Bulutla Şimdi Eşitle">
+          <i data-lucide="refresh-cw" id="syncSpinIcon" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">Eşitle</span>
         </button>
       </div>
 
@@ -235,6 +249,17 @@
 
   <!-- TOAST BİLDİRİM ALANI -->
   <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- DESIGNER FOOTER -->
+  <footer class="mt-auto py-5 px-4 border-t border-slate-200 bg-white/60">
+    <div class="max-w-[1920px] mx-auto flex items-center justify-center">
+      <div class="flex items-center gap-2 text-[11px] uppercase tracking-[0.2em] text-slate-400">
+        <span>Designed By</span>
+        <span class="w-4 h-px bg-slate-300"></span>
+        <span class="font-extrabold text-slate-700 tracking-[0.14em]">Mehmet Salih DELEK</span>
+      </div>
+    </div>
+  </footer>
 
   <!-- MODAL 1: BÖLÜM SİLME SEÇİCİSİ (- Bölüm Sil) -->
   <div id="deleteColModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
@@ -596,7 +621,7 @@
       const serialized = JSON.stringify(payload);
       let okAny = false;
 
-      // 1. Kalıcı ve boyut sınırı olmayan textdb.dev (Simple CORS POST)
+      // 1. Kalıcı Birincil Bulut: textdb.dev (Kalite Güvence & Anlık Takip ile tam uyumlu)
       try {
         const tdbRes = await fetch(`${CLOUD_TEXTDB_BASE}/poskiran_konf_${slotName.toLowerCase()}`, {
           method: 'POST',
@@ -676,13 +701,13 @@
         }
       } catch (e) {}
 
-      // 2. ntfy.sh kanalından en son yayını oku
+      // 2. Yedek: ntfy.sh kanalından en son yayını oku
       if (!latestRemote) {
         try {
           const topic = getNtfyTopic(slotName);
           const ctrl = new AbortController();
           const tId = setTimeout(() => ctrl.abort(), 7000);
-          const ntfyRes = await fetch(`${CLOUD_NTFY_BASE}/${topic}/json?poll=1&since=24h&_=${Date.now()}`, {
+          const ntfyRes = await fetch(`${CLOUD_NTFY_BASE}/${topic}/json?poll=1&since=all&_=${Date.now()}`, {
             method: 'GET',
             cache: 'no-store',
             signal: ctrl.signal
@@ -849,46 +874,38 @@
       showToast(`"${repairState.roomCode}" odası bulutla eşitlendi.`);
     };
 
-    function updateLastSyncTimestamp() {
-      const el = document.getElementById('lastSyncTimeText');
-      if (el) {
-        el.textContent = `Son: ${new Date().toLocaleTimeString('tr-TR')}`;
-      }
-    }
-
     function updateSyncBadge(status, text) {
       const dot = document.getElementById('syncDot');
       const label = document.getElementById('syncStatusText');
       const badge = document.getElementById('syncStatusBadge');
-      if (!dot || !label || !badge) return;
-
-      label.textContent = text;
-      dot.className = 'w-2 h-2 rounded-full';
-      badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-xs font-bold';
-
-      if (status === 'online') {
-        dot.classList.add('bg-emerald-400');
-        badge.classList.add('text-emerald-300');
-      } else if (status === 'syncing') {
-        dot.classList.add('bg-amber-400', 'animate-ping');
-        badge.classList.add('text-amber-300');
-      } else {
-        dot.classList.add('bg-red-400');
-        badge.classList.add('text-red-300');
+      if (label) label.textContent = text;
+      if (dot && badge) {
+        dot.className = 'w-2 h-2 rounded-full';
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-xs font-bold';
+        if (status === 'online') {
+          dot.classList.add('bg-emerald-400');
+          badge.classList.add('text-emerald-300');
+        } else if (status === 'syncing') {
+          dot.classList.add('bg-amber-400', 'animate-ping');
+          badge.classList.add('text-amber-300');
+        } else {
+          dot.classList.add('bg-red-400');
+          badge.classList.add('text-red-300');
+        }
       }
     }
 
-    window.addEventListener('online', () => {
-      updateSyncBadge('syncing', 'Eşitleniyor...');
-      pushRepairToCloud();
-    });
-    window.addEventListener('offline', () => {
-      updateSyncBadge('offline', 'Yerel Mod');
-    });
+    function updateLastSyncTimestamp() {
+      const el = document.getElementById('lastSyncTimeText');
+      if (el) {
+        const ts = Number(repairState.updatedAt) || Date.now();
+        el.textContent = `Son: ${new Date(ts).toLocaleTimeString('tr-TR')}`;
+      }
+    }
 
-    // --- 4. FORMÜL HESAPLAMALARI ---
+    // --- 4. HESAPLAMALAR ---
     function calculateRowStats(row) {
-      const rowRepairTotal = row.defects.reduce((sum, v) => sum + (Number(v) || 0), 0);
+      const rowRepairTotal = (row.defects || []).reduce((sum, v) => sum + (Number(v) || 0), 0);
       const goodTotal = Number(row.goodTotal) || 0;
       const pct = goodTotal > 0 ? (rowRepairTotal / goodTotal) * 100 : 0;
       return {
