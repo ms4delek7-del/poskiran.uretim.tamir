@@ -1417,11 +1417,8 @@
           backgroundColor: '#ffffff',
           useCORS: true
         });
-        const link = document.createElement('a');
-        link.download = `POSKIRAN_TAMIR_TAB_${getExportFileStamp()}.png`;
-        link.href = canvas.toDataURL('image/png');
-        link.click();
-        showToast('PNG görseli indirildi.');
+        const fileName = `POSKIRAN_TAMIR_TAB_${getExportFileStamp()}.png`;
+        await window.savePngSmart(canvas, fileName, 'PNG görseli indirildi.');
       } catch (err) {
         console.error('PNG hatası:', err);
         showToast('PNG oluşturulurken hata oluştu.', true);
@@ -1589,6 +1586,258 @@
       renderTable();
       initCloudSync();
     };
-  </script>
+  
+    /* === iOS PWA PNG İNDİRME (navigator.share + Yedek Kaydetme Modalı) === */
+    (function setupIosPngSaveHelper() {
+      let currentPngBlob = null;
+      let currentPngUrl = null;
+      let currentPngDataUrl = null;
+      let currentPngFileName = 'POSKIRAN_GORSEL.png';
+
+      function isIosDevice() {
+        const ua = navigator.userAgent || '';
+        return /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      }
+
+      function isStandalonePwa() {
+        return Boolean(
+          window.navigator.standalone === true ||
+          (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)
+        );
+      }
+
+      function dataUrlToBlob(dataUrl) {
+        const parts = dataUrl.split(',');
+        const mimeMatch = parts[0].match(/:(.*?);/);
+        const mime = mimeMatch ? mimeMatch[1] : 'image/png';
+        const bstr = atob(parts[1] || '');
+        let n = bstr.length;
+        const u8arr = new Uint8Array(n);
+        while (n--) u8arr[n] = bstr.charCodeAt(n);
+        return new Blob([u8arr], { type: mime });
+      }
+
+      function canvasToBlobAsync(canvas) {
+        return new Promise((resolve) => {
+          try {
+            if (typeof canvas.toBlob === 'function') {
+              canvas.toBlob((blob) => resolve(blob), 'image/png', 1.0);
+            } else {
+              resolve(dataUrlToBlob(canvas.toDataURL('image/png')));
+            }
+          } catch (e) {
+            try { resolve(dataUrlToBlob(canvas.toDataURL('image/png'))); } catch (_) { resolve(null); }
+          }
+        });
+      }
+
+      function formatBytes(bytes) {
+        if (!bytes || bytes <= 0) return '';
+        if (bytes < 1024) return bytes + ' B';
+        if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' KB';
+        return (bytes / 1048576).toFixed(2) + ' MB';
+      }
+
+      function ensureModal() {
+        let modal = document.getElementById('iosPngSaveModal');
+        if (modal) return modal;
+
+        modal = document.createElement('div');
+        modal.id = 'iosPngSaveModal';
+        modal.style.cssText = [
+          'position:fixed', 'inset:0', 'z-index:99999',
+          'background:rgba(15,23,42,0.78)', 'backdrop-filter:blur(6px)',
+          'display:none', 'align-items:center', 'justify-content:center', 'padding:16px'
+        ].join(';');
+
+        modal.innerHTML = `
+          <div style="width:100%;max-width:540px;max-height:92vh;display:flex;flex-direction:column;background:#ffffff;border-radius:16px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,0.4);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#0f172a;">
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;background:linear-gradient(90deg,#0f172a,#1e293b);color:#ffffff;">
+              <div style="min-width:0;">
+                <div style="font-size:14px;font-weight:800;letter-spacing:0.2px;">PNG Görseli Kaydet / Paylaş</div>
+                <div id="iosPngSaveMeta" style="font-size:11px;color:#cbd5e1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;"></div>
+              </div>
+              <button type="button" id="iosPngCloseBtn" style="border:none;background:rgba(255,255,255,0.16);color:#fff;width:32px;height:32px;border-radius:8px;font-size:18px;font-weight:700;cursor:pointer;line-height:1;">&times;</button>
+            </div>
+            <div style="padding:12px;background:#f1f5f9;overflow:auto;flex:1;display:flex;align-items:center;justify-content:center;">
+              <img id="iosPngPreviewImg" alt="PNG Önizleme" style="max-width:100%;max-height:52vh;border-radius:8px;background:#fff;box-shadow:0 4px 16px rgba(15,23,42,0.12);-webkit-touch-callout:default;user-select:auto;" />
+            </div>
+            <div style="padding:12px 16px;background:#ffffff;border-top:1px solid #e2e8f0;display:flex;flex-direction:column;gap:8px;">
+              <div style="font-size:12px;color:#475569;line-height:1.35;text-align:center;">
+                iPhone / iPad'de <strong>"Paylaş / Fotoğraflara Kaydet"</strong> düğmesine basabilir veya görsele <strong>uzun basıp "Fotoğraflara Kaydet"</strong> seçeneğini kullanabilirsiniz.
+              </div>
+              <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;">
+                <button type="button" id="iosPngShareBtn" style="flex:1 1 160px;border:none;border-radius:10px;padding:10px 14px;background:#059669;color:#fff;font-size:13px;font-weight:700;cursor:pointer;">Paylaş / Fotoğraflara Kaydet</button>
+                <button type="button" id="iosPngDownloadBtn" style="flex:1 1 130px;border:none;border-radius:10px;padding:10px 14px;background:#0f172a;color:#fff;font-size:13px;font-weight:700;cursor:pointer;">Cihaza İndir</button>
+                <button type="button" id="iosPngOpenBtn" style="flex:1 1 130px;border:1px solid #cbd5e1;border-radius:10px;padding:10px 14px;background:#f8fafc;color:#0f172a;font-size:13px;font-weight:700;cursor:pointer;">Tarayıcıda Aç</button>
+              </div>
+            </div>
+          </div>
+        `;
+
+        document.body.appendChild(modal);
+
+        function closeModal() {
+          modal.style.display = 'none';
+        }
+
+        modal.addEventListener('click', (e) => {
+          if (e.target === modal) closeModal();
+        });
+        document.getElementById('iosPngCloseBtn').addEventListener('click', closeModal);
+
+        document.getElementById('iosPngShareBtn').addEventListener('click', async () => {
+          try {
+            if (!currentPngBlob) return;
+            const file = new File([currentPngBlob], currentPngFileName, { type: 'image/png' });
+            if (navigator.canShare && navigator.canShare({ files: [file] })) {
+              await navigator.share({ files: [file], title: currentPngFileName });
+              if (typeof showToast === 'function') showToast('PNG paylaşıma açıldı.');
+              return;
+            }
+          } catch (err) {
+            if (err && err.name === 'AbortError') return;
+          }
+          if (typeof showToast === 'function') {
+            showToast('Görsele uzun basıp "Fotoğraflara Kaydet" seçebilirsiniz.');
+          }
+        });
+
+        document.getElementById('iosPngDownloadBtn').addEventListener('click', () => {
+          triggerAnchorDownload(currentPngUrl || currentPngDataUrl, currentPngFileName);
+          if (typeof showToast === 'function') showToast('PNG indiriliyor...');
+        });
+
+        document.getElementById('iosPngOpenBtn').addEventListener('click', () => {
+          const target = currentPngUrl || currentPngDataUrl;
+          if (!target) return;
+          const win = window.open(target, '_blank', 'noopener,noreferrer');
+          if (!win && typeof showToast === 'function') {
+            showToast('Yeni sekme engellendi; görsele uzun basıp kaydedin.', true);
+          }
+        });
+
+        return modal;
+      }
+
+      function triggerAnchorDownload(href, fileName) {
+        if (!href) return;
+        const a = document.createElement('a');
+        a.href = href;
+        a.download = fileName;
+        a.rel = 'noopener';
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => {
+          try { document.body.removeChild(a); } catch (_) {}
+        }, 150);
+      }
+
+      function openSaveModal(blob, dataUrl, fileName) {
+        if (currentPngUrl && currentPngUrl.startsWith('blob:')) {
+          try { URL.revokeObjectURL(currentPngUrl); } catch (_) {}
+        }
+        currentPngBlob = blob || (dataUrl ? dataUrlToBlob(dataUrl) : null);
+        currentPngDataUrl = dataUrl || null;
+        currentPngFileName = fileName || 'POSKIRAN_GORSEL.png';
+        currentPngUrl = currentPngBlob ? URL.createObjectURL(currentPngBlob) : dataUrl;
+
+        const modal = ensureModal();
+        const img = document.getElementById('iosPngPreviewImg');
+        const meta = document.getElementById('iosPngSaveMeta');
+        const shareBtn = document.getElementById('iosPngShareBtn');
+
+        img.src = currentPngDataUrl || currentPngUrl;
+        const sizeStr = currentPngBlob ? formatBytes(currentPngBlob.size) : '';
+        meta.textContent = sizeStr ? `${currentPngFileName} • ${sizeStr}` : currentPngFileName;
+
+        let canFileShare = false;
+        try {
+          if (currentPngBlob && typeof File === 'function' && navigator.canShare) {
+            const testFile = new File([currentPngBlob], currentPngFileName, { type: 'image/png' });
+            canFileShare = Boolean(navigator.canShare({ files: [testFile] }));
+          }
+        } catch (_) {}
+        shareBtn.style.display = (canFileShare || isIosDevice()) ? 'inline-flex' : 'none';
+        shareBtn.style.alignItems = 'center';
+        shareBtn.style.justifyContent = 'center';
+
+        modal.style.display = 'flex';
+      }
+
+      async function tryShareFile(blob, fileName) {
+        if (!blob || typeof File !== 'function' || !navigator.share) return { ok: false, aborted: false };
+        try {
+          const file = new File([blob], fileName, { type: 'image/png' });
+          if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            await navigator.share({ files: [file], title: fileName });
+            return { ok: true, aborted: false };
+          }
+        } catch (err) {
+          if (err && err.name === 'AbortError') return { ok: false, aborted: true };
+        }
+        return { ok: false, aborted: false };
+      }
+
+      window.savePngSmart = async function savePngSmart(source, fileName, successMsg) {
+        const safeName = fileName || 'POSKIRAN_GORSEL.png';
+        let blob = null;
+        let dataUrl = null;
+
+        if (source && typeof source.toDataURL === 'function') {
+          blob = await canvasToBlobAsync(source);
+          try { dataUrl = source.toDataURL('image/png'); } catch (_) {}
+        } else if (typeof source === 'string') {
+          if (source.startsWith('data:')) {
+            dataUrl = source;
+            try { blob = dataUrlToBlob(source); } catch (_) {}
+          } else {
+            try {
+              const resp = await fetch(source, { mode: 'cors' });
+              blob = await resp.blob();
+              dataUrl = await new Promise((resolve) => {
+                const reader = new FileReader();
+                reader.onloadend = () => resolve(reader.result);
+                reader.readAsDataURL(blob);
+              });
+            } catch (_) {
+              dataUrl = source;
+            }
+          }
+        }
+
+        const ios = isIosDevice();
+        const standalone = isStandalonePwa();
+
+        if (ios || standalone) {
+          const res = await tryShareFile(blob, safeName);
+          if (res.ok) {
+            if (typeof showToast === 'function') showToast(successMsg || 'PNG paylaşıma açıldı.');
+            return true;
+          }
+          if (res.aborted) {
+            return false;
+          }
+          openSaveModal(blob, dataUrl, safeName);
+          if (typeof showToast === 'function') showToast('PNG kaydetme penceresi açıldı.');
+          return true;
+        }
+
+        try {
+          const dlUrl = blob ? URL.createObjectURL(blob) : dataUrl;
+          triggerAnchorDownload(dlUrl, safeName);
+          if (blob) {
+            setTimeout(() => { try { URL.revokeObjectURL(dlUrl); } catch (_) {} }, 1500);
+          }
+          if (typeof showToast === 'function') showToast(successMsg || 'PNG indirildi.');
+          return true;
+        } catch (err) {
+          openSaveModal(blob, dataUrl, safeName);
+          return true;
+        }
+      };
+    })();
+
+</script>
 </body>
 </html>
